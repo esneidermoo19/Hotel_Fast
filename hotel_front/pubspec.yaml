@@ -36,7 +36,7 @@ dependencies:
   cupertino_icons: ^2.0.0
 
   # Cliente HTTP multiplataforma (Web, Android, Windows).
-  http: ^1.2.0
+  http: ^1.7.0
 
   # Almacenamiento clave-valor multiplataforma para los tokens de sesion.
   shared_preferences: ^2.3.0
