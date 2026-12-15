@@ -1,7 +1,7 @@
 # Reglas del proyecto Hotel_Fast (backend)
 - Stack: FastAPI, SQLAlchemy 2.0 síncrono, Alembic, Pydantic v2, PyJWT, pwdlib/Argon2, pytest, ruff. Python 3.12.
 - Estado (actualizar al fusionar cada PR)
-  - Hecho: base de API (HTTPBearer, OpenAPI en español, errores AppError con code, login por username o email, rate limit), auth con refresh tokens, usuarios, catálogos, auditoría con filtros (entidad, entidadId, accion, usuarioId, rango de fechas en Bogotá), habitaciones, huéspedes, paginación unificada pagina/tamano ({items,total,pagina,tamano}), modelos del dominio y su migración, routers esqueleto conectados. Pendiente: utilidades de tiempo (app/core/tiempo.py), reservas, check-in/out, pagos, consumos, cuentas, horarios, reportes, dashboard, seed demo.
+  - Hecho: base de API (HTTPBearer, OpenAPI en español, errores AppError con code, login por username o email, rate limit), auth con refresh tokens, usuarios, catálogos, auditoría con filtros (entidad, entidadId, accion, usuarioId, rango de fechas en Bogotá), habitaciones, huéspedes, paginación unificada pagina/tamano ({items,total,pagina,tamano}), modelos del dominio y su migración, utilidades de tiempo (app/core/tiempo.py), reservas con check-in/out, pagos, consumos, cuentas, horarios del personal, reportes (ingresos, ocupación, consumos), dashboard y seed demo.
 - Capas: routers (solo HTTP) → services (reglas de negocio y consultas) → models. Los routers no contienen lógica.
 - Idioma: dominio, rutas, errores y comentarios en español; infraestructura en inglés. Código ASCII, sin tildes en identificadores.
 - Nombres: tablas en plural snake_case; enums MAYUSCULAS_CON_GUION_BAJO; funciones de servicio con verbo en español (crear_reserva, cancelar_reserva); rutas en plural y minúsculas.

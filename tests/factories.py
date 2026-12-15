@@ -159,7 +159,11 @@ def crear_consumo(
     cantidad: int = 2,
     precio_unitario: Decimal = Decimal("25000.00"),
     anulado: bool = False,
+    created_at: datetime | None = None,
 ) -> Consumo:
+    valores: dict = {}
+    if created_at is not None:
+        valores["created_at"] = created_at
     consumo = Consumo(
         reserva_id=reserva.id,
         descripcion=descripcion,
@@ -167,6 +171,7 @@ def crear_consumo(
         precio_unitario=precio_unitario,
         anulado=anulado,
         registrado_por=usuario.id,
+        **valores,
     )
     db.add(consumo)
     db.commit()

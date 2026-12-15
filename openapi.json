@@ -3478,6 +3478,192 @@
         }
       }
     },
+    "/api/reportes/ingresos": {
+      "get": {
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Reporte de ingresos por rango",
+        "description": "Resume los ingresos del rango [desde, hasta] en America/Bogota: total neto (pagos vigentes menos reembolsos), total reembolsado y desglose por metodo de pago y por dia. Solo ADMIN.",
+        "operationId": "obtenerReporteIngresos",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Fecha inicial del rango",
+              "title": "Desde"
+            },
+            "description": "Fecha inicial del rango"
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Fecha final del rango",
+              "title": "Hasta"
+            },
+            "description": "Fecha final del rango"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reporte de ingresos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReporteIngresosRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Rango invalido o datos incorrectos"
+          },
+          "401": {
+            "description": "Token de acceso invalido o ausente"
+          },
+          "403": {
+            "description": "Se requiere el rol administrador"
+          }
+        }
+      }
+    },
+    "/api/reportes/ocupacion": {
+      "get": {
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Reporte de ocupacion por rango",
+        "description": "Resume la ocupacion del rango [desde, hasta]: check-ins y check-outs realizados, noches de estancia en el rango y desglose por tipo de habitacion. Solo ADMIN.",
+        "operationId": "obtenerReporteOcupacion",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Fecha inicial del rango",
+              "title": "Desde"
+            },
+            "description": "Fecha inicial del rango"
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Fecha final del rango",
+              "title": "Hasta"
+            },
+            "description": "Fecha final del rango"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reporte de ocupacion",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReporteOcupacionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Rango invalido o datos incorrectos"
+          },
+          "401": {
+            "description": "Token de acceso invalido o ausente"
+          },
+          "403": {
+            "description": "Se requiere el rol administrador"
+          }
+        }
+      }
+    },
+    "/api/reportes/consumos": {
+      "get": {
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Reporte de consumos por rango",
+        "description": "Resume los consumos vigentes registrados en el rango [desde, hasta]: total y desglose por descripcion. Solo ADMIN.",
+        "operationId": "obtenerReporteConsumos",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Fecha inicial del rango",
+              "title": "Desde"
+            },
+            "description": "Fecha inicial del rango"
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Fecha final del rango",
+              "title": "Hasta"
+            },
+            "description": "Fecha final del rango"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reporte de consumos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReporteConsumosRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Rango invalido o datos incorrectos"
+          },
+          "401": {
+            "description": "Token de acceso invalido o ausente"
+          },
+          "403": {
+            "description": "Se requiere el rol administrador"
+          }
+        }
+      }
+    },
     "/api/dashboard": {
       "get": {
         "tags": [
@@ -3913,6 +4099,29 @@
           "precioUnitario"
         ],
         "title": "ConsumoCreate"
+      },
+      "ConsumoPorDescripcion": {
+        "properties": {
+          "descripcion": {
+            "type": "string",
+            "title": "Descripcion"
+          },
+          "cantidad": {
+            "type": "integer",
+            "title": "Cantidad"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "descripcion",
+          "cantidad",
+          "total"
+        ],
+        "title": "ConsumoPorDescripcion"
       },
       "ConsumoRead": {
         "properties": {
@@ -5182,6 +5391,42 @@
         ],
         "title": "HuespedUpdate"
       },
+      "IngresoPorDia": {
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fecha",
+          "total"
+        ],
+        "title": "IngresoPorDia"
+      },
+      "IngresoPorMetodo": {
+        "properties": {
+          "metodo": {
+            "$ref": "#/components/schemas/MetodoPago"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "metodo",
+          "total"
+        ],
+        "title": "IngresoPorMetodo"
+      },
       "LoginRequest": {
         "properties": {
           "username": {
@@ -5281,6 +5526,28 @@
           "OTRO"
         ],
         "title": "MetodoPago"
+      },
+      "OcupacionPorTipo": {
+        "properties": {
+          "tipo": {
+            "$ref": "#/components/schemas/TipoHabitacion"
+          },
+          "reservas": {
+            "type": "integer",
+            "title": "Reservas"
+          },
+          "noches": {
+            "type": "integer",
+            "title": "Noches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tipo",
+          "reservas",
+          "noches"
+        ],
+        "title": "OcupacionPorTipo"
       },
       "Pagina_AuditoriaRead_": {
         "properties": {
@@ -5716,6 +5983,128 @@
           "refreshToken"
         ],
         "title": "RefreshRequest"
+      },
+      "ReporteConsumosRead": {
+        "properties": {
+          "desde": {
+            "type": "string",
+            "format": "date",
+            "title": "Desde"
+          },
+          "hasta": {
+            "type": "string",
+            "format": "date",
+            "title": "Hasta"
+          },
+          "total": {
+            "type": "number",
+            "title": "Total"
+          },
+          "porDescripcion": {
+            "items": {
+              "$ref": "#/components/schemas/ConsumoPorDescripcion"
+            },
+            "type": "array",
+            "title": "Pordescripcion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "desde",
+          "hasta",
+          "total",
+          "porDescripcion"
+        ],
+        "title": "ReporteConsumosRead"
+      },
+      "ReporteIngresosRead": {
+        "properties": {
+          "desde": {
+            "type": "string",
+            "format": "date",
+            "title": "Desde"
+          },
+          "hasta": {
+            "type": "string",
+            "format": "date",
+            "title": "Hasta"
+          },
+          "totalNeto": {
+            "type": "number",
+            "title": "Totalneto"
+          },
+          "totalReembolsos": {
+            "type": "number",
+            "title": "Totalreembolsos"
+          },
+          "porMetodo": {
+            "items": {
+              "$ref": "#/components/schemas/IngresoPorMetodo"
+            },
+            "type": "array",
+            "title": "Pormetodo"
+          },
+          "porDia": {
+            "items": {
+              "$ref": "#/components/schemas/IngresoPorDia"
+            },
+            "type": "array",
+            "title": "Pordia"
+          }
+        },
+        "type": "object",
+        "required": [
+          "desde",
+          "hasta",
+          "totalNeto",
+          "totalReembolsos",
+          "porMetodo",
+          "porDia"
+        ],
+        "title": "ReporteIngresosRead"
+      },
+      "ReporteOcupacionRead": {
+        "properties": {
+          "desde": {
+            "type": "string",
+            "format": "date",
+            "title": "Desde"
+          },
+          "hasta": {
+            "type": "string",
+            "format": "date",
+            "title": "Hasta"
+          },
+          "checkIns": {
+            "type": "integer",
+            "title": "Checkins"
+          },
+          "checkOuts": {
+            "type": "integer",
+            "title": "Checkouts"
+          },
+          "nochesEstancia": {
+            "type": "integer",
+            "title": "Nochesestancia"
+          },
+          "porTipo": {
+            "items": {
+              "$ref": "#/components/schemas/OcupacionPorTipo"
+            },
+            "type": "array",
+            "title": "Portipo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "desde",
+          "hasta",
+          "checkIns",
+          "checkOuts",
+          "nochesEstancia",
+          "porTipo"
+        ],
+        "title": "ReporteOcupacionRead"
       },
       "ReservaCreate": {
         "properties": {
