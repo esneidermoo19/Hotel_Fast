@@ -330,6 +330,46 @@
         }
       }
     },
+    "/api/habitaciones/room-rack": {
+      "get": {
+        "tags": [
+          "habitaciones"
+        ],
+        "summary": "Consultar room rack",
+        "description": "Devuelve las habitaciones agrupadas por piso, con su estado operativo y limpieza, para el tablero de recepcion. Los pisos y las habitaciones vienen en orden ascendente.",
+        "operationId": "obtenerRoomRack",
+        "responses": {
+          "200": {
+            "description": "Habitaciones agrupadas por piso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RoomRackPiso"
+                  },
+                  "type": "array",
+                  "title": "Response Obtenerroomrack"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Solicitud invalida por datos o parametros incorrectos"
+          },
+          "401": {
+            "description": "Token de acceso invalido o ausente"
+          },
+          "403": {
+            "description": "Rol sin permisos para consultar el room rack"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/habitaciones/{habitacion_id}": {
       "get": {
         "tags": [
@@ -3103,6 +3143,341 @@
         }
       }
     },
+    "/api/horarios": {
+      "get": {
+        "tags": [
+          "horarios"
+        ],
+        "summary": "Listar horarios del personal",
+        "description": "Lista paginada de horarios de empleados, con filtros opcionales por empleado, fecha exacta o rango de fechas.",
+        "operationId": "listarHorarios",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "usuarioId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Usuarioid"
+            }
+          },
+          {
+            "name": "fecha",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Fecha"
+            }
+          },
+          {
+            "name": "desde",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Desde"
+            }
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hasta"
+            }
+          },
+          {
+            "name": "pagina",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Numero de pagina",
+              "default": 1,
+              "title": "Pagina"
+            },
+            "description": "Numero de pagina"
+          },
+          {
+            "name": "tamano",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "Registros por pagina",
+              "default": 20,
+              "title": "Tamano"
+            },
+            "description": "Registros por pagina"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pagina de horarios",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pagina_HorarioRead_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Solicitud invalida por datos o parametros incorrectos"
+          },
+          "401": {
+            "description": "Token de acceso invalido o ausente"
+          },
+          "403": {
+            "description": "Rol sin permisos para consultar horarios"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "horarios"
+        ],
+        "summary": "Crear horario",
+        "description": "Registra un turno para un empleado. Valida que la hora de fin sea posterior a la de inicio y que no se solape con otro turno del mismo empleado en la misma fecha. Solo ADMIN.",
+        "operationId": "crearHorario",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HorarioCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Horario creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HorarioRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Datos de horario invalidos"
+          },
+          "401": {
+            "description": "Token de acceso invalido o ausente"
+          },
+          "403": {
+            "description": "Se requiere el rol administrador"
+          },
+          "404": {
+            "description": "Empleado no encontrado"
+          },
+          "409": {
+            "description": "El turno se solapa con otro existente"
+          }
+        }
+      }
+    },
+    "/api/horarios/{horario_id}": {
+      "get": {
+        "tags": [
+          "horarios"
+        ],
+        "summary": "Obtener horario",
+        "description": "Obtiene un horario por su identificador.",
+        "operationId": "obtenerHorario",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "horario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Horario Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Horario encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HorarioRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Solicitud invalida por datos o parametros incorrectos"
+          },
+          "401": {
+            "description": "Token de acceso invalido o ausente"
+          },
+          "403": {
+            "description": "Rol sin permisos para consultar horarios"
+          },
+          "404": {
+            "description": "Horario no encontrado"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "horarios"
+        ],
+        "summary": "Actualizar horario",
+        "description": "Actualiza un turno existente aplicando las mismas validaciones de horario y solape. Solo ADMIN.",
+        "operationId": "actualizarHorario",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "horario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Horario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HorarioUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Horario actualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HorarioRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Datos de horario invalidos"
+          },
+          "401": {
+            "description": "Token de acceso invalido o ausente"
+          },
+          "403": {
+            "description": "Se requiere el rol administrador"
+          },
+          "404": {
+            "description": "Horario o empleado no encontrado"
+          },
+          "409": {
+            "description": "El turno se solapa con otro existente"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "horarios"
+        ],
+        "summary": "Eliminar horario",
+        "description": "Elimina un turno del personal. Solo ADMIN.",
+        "operationId": "eliminarHorario",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "horario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Horario Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Horario eliminado"
+          },
+          "422": {
+            "description": "Solicitud invalida por datos o parametros incorrectos"
+          },
+          "401": {
+            "description": "Token de acceso invalido o ausente"
+          },
+          "403": {
+            "description": "Se requiere el rol administrador"
+          },
+          "404": {
+            "description": "Horario no encontrado"
+          }
+        }
+      }
+    },
     "/api/dashboard": {
       "get": {
         "tags": [
@@ -3137,6 +3512,29 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Consultar informacion del servicio",
+        "description": "Devuelve el nombre, la version y las rutas utiles para consumir la API.",
+        "operationId": "infoServicio",
+        "responses": {
+          "200": {
+            "description": "Informacion del servicio",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Solicitud invalida por datos o parametros incorrectos"
+          }
+        }
       }
     },
     "/api/health": {
@@ -3271,7 +3669,7 @@
           "passwordNuevo": {
             "type": "string",
             "maxLength": 128,
-            "minLength": 8,
+            "minLength": 12,
             "title": "Passwordnuevo"
           }
         },
@@ -3893,6 +4291,26 @@
             "type": "integer",
             "title": "Cuentasconsaldopendiente",
             "description": "Reservas con saldo pendiente mayor que cero"
+          },
+          "tasaOcupacion": {
+            "type": "number",
+            "title": "Tasaocupacion",
+            "description": "Porcentaje de ocupacion: habitaciones ocupadas sobre operativas (disponibles + ocupadas), redondeado a 1 decimal"
+          },
+          "ingresosDelDia": {
+            "type": "number",
+            "title": "Ingresosdeldia",
+            "description": "Recaudo neto del dia: pagos vigentes con fecha_pago de hoy en America/Bogota, restando los reembolsos"
+          },
+          "revpar": {
+            "type": "number",
+            "title": "Revpar",
+            "description": "Ingresos del dia por habitacion operativa (disponibles + ocupadas)"
+          },
+          "balanceCaja": {
+            "type": "number",
+            "title": "Balancecaja",
+            "description": "Saldo neto de caja acumulado: pagos vigentes de todos los tiempos menos reembolsos vigentes"
           }
         },
         "type": "object",
@@ -3904,10 +4322,14 @@
           "habitacionesDisponibles",
           "habitacionesOcupadas",
           "habitacionesEnMantenimiento",
-          "cuentasConSaldoPendiente"
+          "cuentasConSaldoPendiente",
+          "tasaOcupacion",
+          "ingresosDelDia",
+          "revpar",
+          "balanceCaja"
         ],
         "title": "DashboardRead",
-        "description": "Resumen operativo del hotel para un día concreto."
+        "description": "Resumen operativo y financiero del hotel para un día concreto."
       },
       "EstadoHabitacion": {
         "type": "string",
@@ -3959,6 +4381,11 @@
             "exclusiveMinimum": 0.0,
             "title": "Numero"
           },
+          "piso": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Piso"
+          },
           "tipo": {
             "$ref": "#/components/schemas/TipoHabitacion"
           },
@@ -3999,6 +4426,7 @@
         "type": "object",
         "required": [
           "numero",
+          "piso",
           "tipo",
           "capacidad",
           "precioPorNoche"
@@ -4064,6 +4492,11 @@
             "type": "integer",
             "exclusiveMinimum": 0.0,
             "title": "Numero"
+          },
+          "piso": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Piso"
           },
           "tipo": {
             "$ref": "#/components/schemas/TipoHabitacion"
@@ -4133,6 +4566,7 @@
         "type": "object",
         "required": [
           "numero",
+          "piso",
           "tipo",
           "capacidad",
           "precioPorNoche",
@@ -4183,6 +4617,11 @@
             "exclusiveMinimum": 0.0,
             "title": "Numero"
           },
+          "piso": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Piso"
+          },
           "tipo": {
             "$ref": "#/components/schemas/TipoHabitacion"
           },
@@ -4223,11 +4662,170 @@
         "type": "object",
         "required": [
           "numero",
+          "piso",
           "tipo",
           "capacidad",
           "precioPorNoche"
         ],
         "title": "HabitacionUpdate"
+      },
+      "HorarioCreate": {
+        "properties": {
+          "usuarioId": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Usuarioid"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "horaInicio": {
+            "type": "string",
+            "format": "time",
+            "title": "Horainicio"
+          },
+          "horaFin": {
+            "type": "string",
+            "format": "time",
+            "title": "Horafin"
+          },
+          "tipoTurno": {
+            "$ref": "#/components/schemas/TipoTurno"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "usuarioId",
+          "fecha",
+          "horaInicio",
+          "horaFin",
+          "tipoTurno"
+        ],
+        "title": "HorarioCreate"
+      },
+      "HorarioRead": {
+        "properties": {
+          "usuarioId": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Usuarioid"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "horaInicio": {
+            "type": "string",
+            "format": "time",
+            "title": "Horainicio"
+          },
+          "horaFin": {
+            "type": "string",
+            "format": "time",
+            "title": "Horafin"
+          },
+          "tipoTurno": {
+            "$ref": "#/components/schemas/TipoTurno"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "usuarioId",
+          "fecha",
+          "horaInicio",
+          "horaFin",
+          "tipoTurno",
+          "id",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "HorarioRead"
+      },
+      "HorarioUpdate": {
+        "properties": {
+          "usuarioId": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Usuarioid"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "horaInicio": {
+            "type": "string",
+            "format": "time",
+            "title": "Horainicio"
+          },
+          "horaFin": {
+            "type": "string",
+            "format": "time",
+            "title": "Horafin"
+          },
+          "tipoTurno": {
+            "$ref": "#/components/schemas/TipoTurno"
+          },
+          "notas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "usuarioId",
+          "fecha",
+          "horaInicio",
+          "horaFin",
+          "tipoTurno"
+        ],
+        "title": "HorarioUpdate"
       },
       "HuespedCreate": {
         "properties": {
@@ -4745,6 +5343,37 @@
           "tamano"
         ],
         "title": "Pagina[ConsumoRead]"
+      },
+      "Pagina_HorarioRead_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HorarioRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "pagina": {
+            "type": "integer",
+            "title": "Pagina"
+          },
+          "tamano": {
+            "type": "integer",
+            "title": "Tamano"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "pagina",
+          "tamano"
+        ],
+        "title": "Pagina[HorarioRead]"
       },
       "Pagina_HuespedRead_": {
         "properties": {
@@ -5387,6 +6016,74 @@
         ],
         "title": "RolUsuario"
       },
+      "RoomRackHabitacion": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "numero": {
+            "type": "integer",
+            "title": "Numero"
+          },
+          "piso": {
+            "type": "integer",
+            "title": "Piso"
+          },
+          "tipo": {
+            "$ref": "#/components/schemas/TipoHabitacion"
+          },
+          "capacidad": {
+            "type": "integer",
+            "title": "Capacidad"
+          },
+          "precioPorNoche": {
+            "type": "number",
+            "title": "Preciopornoche"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoHabitacion"
+          },
+          "limpieza": {
+            "$ref": "#/components/schemas/EstadoLimpieza"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "numero",
+          "piso",
+          "tipo",
+          "capacidad",
+          "precioPorNoche",
+          "estado",
+          "limpieza"
+        ],
+        "title": "RoomRackHabitacion",
+        "description": "Resumen de una habitacion para el tablero (room rack) de recepcion."
+      },
+      "RoomRackPiso": {
+        "properties": {
+          "piso": {
+            "type": "integer",
+            "title": "Piso"
+          },
+          "habitaciones": {
+            "items": {
+              "$ref": "#/components/schemas/RoomRackHabitacion"
+            },
+            "type": "array",
+            "title": "Habitaciones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "piso",
+          "habitaciones"
+        ],
+        "title": "RoomRackPiso",
+        "description": "Habitaciones de un piso del hotel, ordenadas por numero."
+      },
       "TipoDocumento": {
         "type": "string",
         "enum": [
@@ -5416,6 +6113,16 @@
           "REEMBOLSO"
         ],
         "title": "TipoPago"
+      },
+      "TipoTurno": {
+        "type": "string",
+        "enum": [
+          "MANANA",
+          "TARDE",
+          "NOCHE",
+          "PERSONALIZADO"
+        ],
+        "title": "TipoTurno"
       },
       "TokenPair": {
         "properties": {
