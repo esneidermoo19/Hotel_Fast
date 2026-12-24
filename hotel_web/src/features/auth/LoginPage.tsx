@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Moon, Sun } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useLocation, useNavigate } from "react-router";
@@ -6,6 +7,7 @@ import { z } from "zod";
 
 import { AvisoError } from "@/components/estados/AvisoError";
 import { Marca } from "@/components/llavero/Marca";
+import { useTema } from "@/components/layout/tema-context";
 import { Boton } from "@/components/ui/button";
 import { Campo } from "@/components/ui/campo";
 import { CampoPassword } from "@/components/ui/campo-password";
@@ -33,6 +35,7 @@ interface EstadoNavegacion {
 export function LoginPage() {
   useTituloPagina("Iniciar sesión");
   const { login } = useAuth();
+  const { oscuro, alternarTema } = useTema();
   const navigate = useNavigate();
   const ubicacion = useLocation();
   const [error, setError] = useState<unknown>(null);
@@ -66,18 +69,27 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col lg:grid lg:grid-cols-[1.15fr_1fr]">
-      <div className="flex flex-col justify-between bg-tablero px-6 py-5 text-tablero-foreground lg:gap-8 lg:p-10 xl:p-14">
+    <div className="relative flex min-h-dvh flex-col lg:grid lg:grid-cols-[1.15fr_1fr]">
+      <div className="flex flex-col justify-between gap-5 border-b bg-tablero px-6 py-5 text-tablero-foreground lg:border-b-0 lg:border-r lg:gap-8 lg:p-10 xl:p-14">
         <Marca />
-        <div className="mx-auto hidden w-full max-w-[min(36rem,72vh)] lg:block">
-          <TableroLogin />
+        <div className="mx-auto w-full max-w-sm lg:max-w-[min(36rem,72vh)]">
+          <TableroLogin entrando={isSubmitting} />
         </div>
-        <p className="hidden max-w-sm text-tablero-muted lg:block">
+        <p className="hidden max-w-sm text-balance text-tablero-muted lg:block">
           Reservas, habitaciones y cuentas del hotel, listas para el turno.
         </p>
       </div>
 
       <main className="flex flex-1 items-start justify-center px-6 py-10 sm:items-center">
+        <Boton
+          variant="ghost"
+          size="icon"
+          aria-label={oscuro ? "Usar tema claro" : "Usar tema oscuro"}
+          onClick={alternarTema}
+          className="absolute right-4 top-4 lg:right-6 lg:top-6"
+        >
+          {oscuro ? <Sun aria-hidden /> : <Moon aria-hidden />}
+        </Boton>
         <div className="w-full max-w-sm">
           <h1 className="ancho-rotulo text-3xl font-extrabold leading-tight">
             Entra a tu turno

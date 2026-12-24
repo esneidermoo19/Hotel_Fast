@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 const TONOS: Record<Tono, string> = {
   disponible: "bg-disponible/10 text-disponible",
-  ocupada: "bg-ocupada/10 text-ocupada",
+  ocupada: "bg-ocupada text-background",
   pendiente: "bg-pendiente/10 text-pendiente",
   confirmada: "bg-confirmada/10 text-confirmada",
   inactiva: "bg-inactiva/10 text-inactiva",

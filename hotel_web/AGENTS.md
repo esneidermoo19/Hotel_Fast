@@ -79,18 +79,21 @@ Testing Library (jsdom); mockea `fetch`, no llames al backend real.
 La interfaz parte del casillero de llaves de una recepcion: si la llave cuelga,
 la habitacion se puede entregar; si no, el casillero muestra quien la tiene.
 
+- Blanco y negro: en claro domina el blanco con texto, botones y seleccion en
+  negro; en oscuro, al reves. No agregues colores decorativos.
 - Tokens HSL en `src/index.css` (`:root` y `.dark`). No uses colores sueltos en
-  componentes. Cada estado tiene un solo color en toda la app: `disponible`
-  (verde), `ocupada` (ciruela), `pendiente` (ambar), `confirmada` (azul),
-  `inactiva` (gris, con rayado en mantenimiento). Siempre van con texto.
+  componentes. El color se reserva para los estados, uno por estado en toda la
+  app: `disponible` (verde), `pendiente` (ambar), `confirmada` (azul) y
+  `destructive` (rojo). `ocupada` usa el color del texto e `inactiva` es gris,
+  con rayado en mantenimiento. Siempre van con texto.
 - Titulos con `.ancho-rotulo`, cifras y numeros de habitacion con
   `.ancho-estrecho`.
-- El tablero de llaves usa los tonos oscuros en ambos temas.
+- En el login, la unica llave de color es la del turno; se descuelga al entrar.
 - Contraste calculado (WCAG AA >= 4.5:1 en texto, >= 3:1 en bordes de campos):
-  - Claro: texto/fondo 15.3, secundario/fondo 5.7, boton 10.9, etiquetas de
-    estado >= 4.6.
-  - Oscuro: texto/fondo 15.5, secundario/fondo 8.1, boton 9.5, etiquetas de
-    estado >= 5.7. Tablero >= 5.3.
+  - Claro: texto/fondo 18.8, secundario/fondo 6.2, boton 18.8, etiquetas de
+    estado >= 4.7.
+  - Oscuro: texto/fondo 18.1, secundario/fondo 8.9, boton 18.6, etiquetas de
+    estado >= 6.4. Texto del tablero >= 4.6 en ambos.
 - Todo control conserva foco visible, etiqueta asociada y texto alternativo.
 - `Dialogo` usa `<dialog>` nativo en un portal. No uses `window.confirm` ni
   `window.prompt`.

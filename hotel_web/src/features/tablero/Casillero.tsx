@@ -57,8 +57,8 @@ export function Casillero(props: CasilleroProps) {
       type="button"
       onClick={onAbrir}
       className={cn(
-        "relative flex h-32 flex-col overflow-hidden rounded-md bg-tablero-hueco p-3 text-left transition-colors hover:bg-foreground/10",
-        habitacion.estado === "OCUPADA" && "bg-tablero-ocupado hover:bg-tablero-ocupado/70",
+        "relative flex h-32 flex-col overflow-hidden rounded-md border bg-tablero-hueco p-3 text-left transition-colors hover:border-foreground",
+        habitacion.estado === "OCUPADA" && "border-transparent bg-tablero-ocupado",
         enMantenimiento && "rayado",
       )}
     >
@@ -96,7 +96,7 @@ export function Casillero(props: CasilleroProps) {
         <Llavero
           texto={habitacion.numero}
           className={cn(
-            "absolute right-2.5 top-2 h-16 w-auto [&_.fill-card]:fill-tablero",
+            "absolute right-2.5 top-2 h-16 w-auto [&_.fill-card]:fill-tablero-hueco",
             color,
           )}
         />

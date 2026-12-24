@@ -11,71 +11,71 @@
 }
 
 @layer base {
-  /* Verde del tablero de llaves + un color por estado. Contraste en AGENTS.md. */
+  /* Blanco y negro; el color queda solo para los estados. Contraste en AGENTS.md. */
   :root {
     color-scheme: light;
-    --background: 150 14% 95.5%;
-    --foreground: 160 26% 10%;
+    --background: 0 0% 100%;
+    --foreground: 0 0% 7%;
     --card: 0 0% 100%;
-    --card-foreground: 160 26% 10%;
-    --primary: 161 59% 17%;
+    --card-foreground: 0 0% 7%;
+    --primary: 0 0% 7%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 150 13% 90%;
-    --secondary-foreground: 160 26% 12%;
-    --muted: 150 14% 93%;
-    --muted-foreground: 160 8% 36%;
-    --accent: 154 22% 91%;
-    --accent-foreground: 161 59% 14%;
-    --destructive: 6 72% 42%;
+    --secondary: 0 0% 93%;
+    --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 38%;
+    --accent: 0 0% 94%;
+    --accent-foreground: 0 0% 7%;
+    --destructive: 4 74% 43%;
     --destructive-foreground: 0 0% 100%;
-    --border: 150 11% 85%;
-    --input: 155 7% 52%;
-    --ring: 161 59% 26%;
+    --border: 0 0% 87%;
+    --input: 0 0% 55%;
+    --ring: 0 0% 7%;
 
-    --tablero: 162 54% 12%;
-    --tablero-foreground: 150 20% 95%;
-    --tablero-muted: 154 14% 72%;
-    --tablero-hueco: 162 58% 8.5%;
-    --tablero-ocupado: 326 34% 20%;
+    --tablero: 0 0% 97%;
+    --tablero-foreground: 0 0% 7%;
+    --tablero-muted: 0 0% 36%;
+    --tablero-hueco: 0 0% 100%;
+    --tablero-ocupado: 0 0% 89%;
 
-    --disponible: 158 60% 26%;
-    --ocupada: 328 50% 32%;
-    --pendiente: 32 92% 31%;
-    --confirmada: 214 64% 38%;
-    --inactiva: 205 9% 38%;
+    --disponible: 152 70% 26%;
+    --ocupada: 0 0% 7%;
+    --pendiente: 32 95% 32%;
+    --confirmada: 217 75% 43%;
+    --inactiva: 0 0% 42%;
   }
 
   .dark {
     color-scheme: dark;
-    --background: 163 24% 8%;
-    --foreground: 150 14% 93%;
-    --card: 162 20% 11.5%;
-    --card-foreground: 150 14% 93%;
-    --primary: 155 40% 68%;
-    --primary-foreground: 163 50% 8%;
-    --secondary: 160 14% 18%;
-    --secondary-foreground: 150 14% 93%;
-    --muted: 160 14% 15%;
-    --muted-foreground: 153 8% 67%;
-    --accent: 160 18% 18%;
-    --accent-foreground: 155 40% 80%;
-    --destructive: 6 78% 68%;
-    --destructive-foreground: 6 60% 10%;
-    --border: 160 12% 21%;
-    --input: 158 8% 45%;
-    --ring: 155 40% 68%;
+    --background: 0 0% 4%;
+    --foreground: 0 0% 96%;
+    --card: 0 0% 8%;
+    --card-foreground: 0 0% 96%;
+    --primary: 0 0% 98%;
+    --primary-foreground: 0 0% 5%;
+    --secondary: 0 0% 16%;
+    --secondary-foreground: 0 0% 96%;
+    --muted: 0 0% 12%;
+    --muted-foreground: 0 0% 68%;
+    --accent: 0 0% 15%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 4 85% 69%;
+    --destructive-foreground: 0 0% 5%;
+    --border: 0 0% 19%;
+    --input: 0 0% 45%;
+    --ring: 0 0% 98%;
 
-    --tablero: 163 34% 6.5%;
-    --tablero-foreground: 150 14% 93%;
-    --tablero-muted: 153 9% 66%;
-    --tablero-hueco: 163 36% 4.5%;
-    --tablero-ocupado: 326 30% 18%;
+    --tablero: 0 0% 0%;
+    --tablero-foreground: 0 0% 98%;
+    --tablero-muted: 0 0% 66%;
+    --tablero-hueco: 0 0% 9%;
+    --tablero-ocupado: 0 0% 19%;
 
-    --disponible: 155 46% 62%;
-    --ocupada: 328 56% 76%;
-    --pendiente: 36 82% 63%;
-    --confirmada: 212 78% 74%;
-    --inactiva: 200 8% 68%;
+    --disponible: 150 55% 60%;
+    --ocupada: 0 0% 96%;
+    --pendiente: 38 90% 62%;
+    --confirmada: 214 90% 72%;
+    --inactiva: 0 0% 62%;
   }
 
   * {
@@ -106,7 +106,7 @@
   }
 
   dialog::backdrop {
-    background: hsl(162 54% 6% / 0.55);
+    background: hsl(0 0% 0% / 0.6);
   }
 
   /* El fondo no debe desplazarse mientras hay un dialogo modal abierto. */

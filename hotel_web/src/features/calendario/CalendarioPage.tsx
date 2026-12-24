@@ -128,7 +128,7 @@ function FilaHabitacion({
               aria-label={`Habitación ${habitacion.numero}: ${nombre}, ${rango}, ${etiqueta}`}
               style={posicion(reserva, dias[0])}
               className={cn(
-                "absolute inset-y-1.5 flex items-center overflow-hidden rounded-sm px-2 text-sm font-semibold hover:brightness-110",
+                "absolute inset-y-1.5 flex items-center overflow-hidden rounded-sm px-2 text-sm font-semibold hover:opacity-85",
                 COLOR_BARRA[reserva.estado],
               )}
             >

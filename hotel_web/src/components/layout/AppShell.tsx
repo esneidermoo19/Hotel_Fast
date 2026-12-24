@@ -119,7 +119,7 @@ export function AppShell() {
         Saltar al contenido
       </a>
 
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-tablero text-tablero-foreground lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r bg-tablero text-tablero-foreground lg:flex">
         <Link
           to="/"
           aria-label="Hotel Fast, ir a Hoy"
@@ -145,14 +145,14 @@ export function AppShell() {
             </>
           ) : null}
         </nav>
-        <div className="border-t border-tablero-foreground/15 p-3">
+        <div className="border-t p-3">
           <div className="px-3 pb-2 pt-1">{identidad}</div>
           {accionesCuenta}
         </div>
       </aside>
 
       <div className="flex min-h-dvh flex-col lg:pl-60">
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 bg-tablero px-4 text-tablero-foreground lg:h-16 lg:border-b lg:bg-background lg:px-8 lg:text-foreground">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b bg-tablero px-4 text-tablero-foreground lg:h-16 lg:bg-background lg:px-8 lg:text-foreground">
           <Link
             to="/"
             aria-label="Hotel Fast, ir a Hoy"

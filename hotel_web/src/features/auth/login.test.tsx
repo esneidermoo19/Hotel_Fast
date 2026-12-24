@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { limpiarSesion } from "@/api/session";
+import { TemaProvider } from "@/components/layout/TemaProvider";
 
 import { AuthProvider } from "./AuthProvider";
 import { LoginPage } from "./LoginPage";
@@ -19,14 +20,16 @@ function respuestaJson(cuerpo: unknown, status = 200): Response {
 
 function renderLogin() {
   return render(
-    <MemoryRouter initialEntries={["/login"]}>
-      <AuthProvider>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/" element={<h1>Panel</h1>} />
-        </Routes>
-      </AuthProvider>
-    </MemoryRouter>,
+    <TemaProvider>
+      <MemoryRouter initialEntries={["/login"]}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/" element={<h1>Panel</h1>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    </TemaProvider>,
   );
 }
 

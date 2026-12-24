@@ -14,7 +14,7 @@ function agruparPorPiso(habitaciones: Habitacion[]): [number, Habitacion[]][] {
   return [...pisos.entries()].sort(([a], [b]) => a - b);
 }
 
-/** Casillero de llaves por piso. Siempre usa los tonos del tema oscuro. */
+/** Casillero de llaves por piso. */
 export function Tablero({
   habitaciones,
   datos,
@@ -27,28 +27,26 @@ export function Tablero({
 
   return (
     <>
-      <div className="rounded-lg bg-tablero">
-        <div className="dark space-y-5 p-4 text-foreground sm:p-5">
-          {agruparPorPiso(habitaciones).map(([piso, delPiso]) => (
-            <section key={piso} aria-label={`Piso ${piso}`}>
-              <h3 className="mb-2 text-sm font-semibold text-muted-foreground">
-                Piso {piso}
-              </h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]">
-                {delPiso.map((habitacion) => (
-                  <Casillero
-                    key={habitacion.id}
-                    habitacion={habitacion}
-                    ocupante={datos.ocupantes.get(habitacion.id)}
-                    llegada={datos.llegadas.get(habitacion.id)}
-                    hoy={datos.hoy}
-                    onAbrir={() => setAbierta(habitacion.id)}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
+      <div className="space-y-5 rounded-lg border bg-tablero p-4 sm:p-5">
+        {agruparPorPiso(habitaciones).map(([piso, delPiso]) => (
+          <section key={piso} aria-label={`Piso ${piso}`}>
+            <h3 className="mb-2 text-sm font-semibold text-muted-foreground">
+              Piso {piso}
+            </h3>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]">
+              {delPiso.map((habitacion) => (
+                <Casillero
+                  key={habitacion.id}
+                  habitacion={habitacion}
+                  ocupante={datos.ocupantes.get(habitacion.id)}
+                  llegada={datos.llegadas.get(habitacion.id)}
+                  hoy={datos.hoy}
+                  onAbrir={() => setAbierta(habitacion.id)}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
       {seleccionada ? (
         <FichaHabitacion
