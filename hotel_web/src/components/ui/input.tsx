@@ -4,7 +4,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, type LucideIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -12,17 +12,34 @@ import { cn } from "@/lib/utils";
 const base =
   "w-full rounded-md border border-input bg-card px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-destructive sm:text-sm";
 
-export const Input = forwardRef<
-  HTMLInputElement,
-  InputHTMLAttributes<HTMLInputElement>
->(({ className, type = "text", ...props }, ref) => (
-  <input
-    ref={ref}
-    type={type}
-    className={cn(base, "h-11 sm:h-10", className)}
-    {...props}
-  />
-));
+export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+  /** Icono decorativo al inicio del campo. */
+  icono?: LucideIcon;
+}
+
+export const Input = forwardRef<HTMLInputElement, InputProps>(
+  ({ className, type = "text", icono: Icono, ...props }, ref) => {
+    const campo = (
+      <input
+        ref={ref}
+        type={type}
+        className={cn(base, "h-11 sm:h-10", Icono && "pl-10", className)}
+        {...props}
+      />
+    );
+    return Icono ? (
+      <span className="relative block">
+        <Icono
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+        {campo}
+      </span>
+    ) : (
+      campo
+    );
+  },
+);
 Input.displayName = "Input";
 
 export const Selector = forwardRef<

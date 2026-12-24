@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Moon, Sun } from "lucide-react";
+import { KeyRound, Lock, Moon, Sun, User, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useLocation, useNavigate } from "react-router";
@@ -14,6 +14,7 @@ import { CampoPassword } from "@/components/ui/campo-password";
 import { Input } from "@/components/ui/input";
 import { useTituloPagina } from "@/lib/useTituloPagina";
 
+import { SaludoLogin } from "./SaludoLogin";
 import { TableroLogin } from "./TableroLogin";
 import { useAuth } from "./auth-context";
 
@@ -27,6 +28,19 @@ const esquema = z.object({
 });
 
 type Formulario = z.infer<typeof esquema>;
+
+const AYUDAS = [
+  {
+    icono: KeyRound,
+    pregunta: "¿Olvidaste tu contraseña?",
+    respuesta: "Un administrador puede darte una nueva.",
+  },
+  {
+    icono: UserPlus,
+    pregunta: "¿Es tu primer turno?",
+    respuesta: "Pide a un administrador que cree tu usuario.",
+  },
+];
 
 interface EstadoNavegacion {
   desde?: string;
@@ -90,20 +104,23 @@ export function LoginPage() {
         >
           {oscuro ? <Sun aria-hidden /> : <Moon aria-hidden />}
         </Boton>
-        <div className="w-full max-w-sm">
-          <h1 className="ancho-rotulo text-3xl font-extrabold leading-tight">
-            Entra a tu turno
-          </h1>
+        <div className="w-full max-w-md sm:rounded-lg sm:border sm:bg-card sm:p-8 sm:shadow-xl sm:shadow-black/5">
+          <SaludoLogin />
+          <p className="mt-6 border-t pt-6">
+            Escribe tus datos para entrar a tu turno.
+          </p>
           <form
             onSubmit={handleSubmit(enviar)}
             noValidate
-            className="mt-7 space-y-5"
+            className="mt-5 space-y-5"
           >
             <Campo
               etiqueta="Usuario o correo"
               error={errors.identificador?.message}
             >
               <Input
+                icono={User}
+                placeholder="ana.perez o ana@hotel.com"
                 autoFocus
                 autoComplete="username"
                 autoCapitalize="none"
@@ -113,6 +130,8 @@ export function LoginPage() {
             </Campo>
             <Campo etiqueta="Contraseña" error={errors.password?.message}>
               <CampoPassword
+                icono={Lock}
+                placeholder="Escribe tu contraseña"
                 autoComplete="current-password"
                 {...register("password")}
               />
@@ -127,10 +146,18 @@ export function LoginPage() {
               {isSubmitting ? "Entrando…" : "Iniciar sesión"}
             </Boton>
           </form>
-          <p className="mt-6 text-sm text-muted-foreground">
-            ¿Olvidaste tu contraseña? Un administrador puede restablecerla desde
-            la sección Usuarios.
-          </p>
+          <dl className="mt-7 space-y-4 border-t pt-6 text-sm">
+            {AYUDAS.map(({ icono: Icono, pregunta, respuesta }) => (
+              <div key={pregunta} className="grid grid-cols-[auto_1fr] gap-x-3">
+                <Icono
+                  className="row-span-2 mt-0.5 h-4 w-4 text-muted-foreground"
+                  aria-hidden
+                />
+                <dt className="font-semibold">{pregunta}</dt>
+                <dd className="text-muted-foreground">{respuesta}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </main>
     </div>

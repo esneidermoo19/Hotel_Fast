@@ -45,7 +45,7 @@ export function TemaProvider({ children }: { children: ReactNode }) {
     document.documentElement.classList.toggle("dark", oscuro);
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", oscuro ? "#000000" : "#f7f7f7");
+      ?.setAttribute("content", oscuro ? "#080808" : "#f7f7f7");
     try {
       localStorage.setItem(CLAVE_TEMA, tema);
     } catch {

@@ -1,13 +1,15 @@
-import { forwardRef, useState, type InputHTMLAttributes } from "react";
+import { forwardRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
-import { Input } from "./input";
+import { cn } from "@/lib/utils";
+
+import { Input, type InputProps } from "./input";
 
 /** Contrasena con boton para verla y aviso de Bloq Mayus. */
 export const CampoPassword = forwardRef<
   HTMLInputElement,
-  InputHTMLAttributes<HTMLInputElement>
->(({ onKeyUp, ...props }, ref) => {
+  InputProps
+>(({ onKeyUp, className, ...props }, ref) => {
   const [visible, setVisible] = useState(false);
   const [mayusculas, setMayusculas] = useState(false);
   const Icono = visible ? EyeOff : Eye;
@@ -18,7 +20,7 @@ export const CampoPassword = forwardRef<
         <Input
           ref={ref}
           type={visible ? "text" : "password"}
-          className="pr-12"
+          className={cn("pr-12", className)}
           onKeyUp={(evento) => {
             setMayusculas(evento.getModifierState("CapsLock"));
             onKeyUp?.(evento);

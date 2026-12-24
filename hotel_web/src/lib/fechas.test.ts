@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { contarNoches, formatearRango, hoyEnHotel, sumarDias } from "./fechas";
+import {
+  contarNoches,
+  formatearRango,
+  hoyEnHotel,
+  saludoDelMomento,
+  sumarDias,
+} from "./fechas";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -11,6 +17,17 @@ describe("fechas del hotel", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-03-11T03:30:00Z"));
     expect(hoyEnHotel()).toBe("2026-03-10");
+  });
+
+  it.each([
+    ["2026-03-10T05:30:00Z", "Buenas noches"],
+    ["2026-03-10T10:00:00Z", "Buenos días"],
+    ["2026-03-10T17:00:00Z", "Buenas tardes"],
+    ["2026-03-11T00:00:00Z", "Buenas noches"],
+  ])("saluda segun la hora de Bogota: %s", (instante, saludo) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(instante));
+    expect(saludoDelMomento()).toBe(saludo);
   });
 
   it("suma dias y cuenta noches cruzando de ano", () => {
