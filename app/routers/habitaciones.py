@@ -22,11 +22,32 @@ from app.schemas.habitacion import (
     HabitacionUpdate,
     RoomRackPiso,
 )
-from app.services import habitacion_service
+from app.services import auditoria_service, habitacion_service
 
 router = APIRouter(prefix="/api/habitaciones", tags=["habitaciones"])
 usuarios_autorizados = require_roles(RolUsuario.ADMIN, RolUsuario.RECEPCION)
 solo_administradores = require_roles(RolUsuario.ADMIN)
+
+
+def _auditar(
+    db: Session,
+    usuario: Usuario,
+    accion: str,
+    habitacion_id: int,
+    datos: HabitacionCreate | None = None,
+) -> None:
+    auditoria_service.registrar_auditoria(
+        db,
+        usuario_id=usuario.id,
+        accion=accion,
+        entidad="Habitacion",
+        entidad_id=habitacion_id,
+        detalle=(
+            datos.model_dump(mode="json", exclude={"descripcion"}, exclude_unset=True)
+            if datos
+            else None
+        ),
+    )
 
 
 @router.get(
@@ -124,9 +145,11 @@ def crear_habitacion(
     usuario: Annotated[Usuario, Depends(solo_administradores)],
 ) -> HabitacionRead:
     try:
-        return habitacion_service.crear_habitacion(db, datos)
+        habitacion = habitacion_service.crear_habitacion(db, datos)
     except habitacion_service.NumeroHabitacionDuplicadoError as error:
         raise ConflictoError(str(error)) from error
+    _auditar(db, usuario, "CREATE", habitacion.id, datos)
+    return habitacion
 
 
 @router.put(
@@ -139,7 +162,12 @@ def crear_habitacion(
         401: {"description": "Token de acceso invalido o ausente"},
         403: {"description": "Se requiere el rol administrador"},
         404: {"description": "Habitacion no encontrada"},
-        409: {"description": "El numero de habitacion ya existe"},
+        409: {
+            "description": (
+                "El numero ya existe o se intenta liberar una habitacion con "
+                "un huesped alojado"
+            )
+        },
         422: {"description": "Datos de habitacion invalidos"},
     },
 )
@@ -150,11 +178,15 @@ def actualizar_habitacion(
     usuario: Annotated[Usuario, Depends(solo_administradores)],
 ) -> HabitacionRead:
     try:
-        return habitacion_service.actualizar_habitacion(db, habitacion_id, datos)
+        habitacion = habitacion_service.actualizar_habitacion(
+            db, habitacion_id, datos
+        )
     except habitacion_service.HabitacionNoEncontradaError as error:
         raise NoEncontradoError(str(error)) from error
     except habitacion_service.NumeroHabitacionDuplicadoError as error:
         raise ConflictoError(str(error)) from error
+    _auditar(db, usuario, "UPDATE", habitacion_id, datos)
+    return habitacion
 
 
 @router.patch(
@@ -167,6 +199,7 @@ def actualizar_habitacion(
         401: {"description": "Token de acceso invalido o ausente"},
         403: {"description": "Rol sin permisos para cambiar el estado"},
         404: {"description": "Habitacion no encontrada"},
+        409: {"description": "La habitacion tiene un huesped alojado"},
         422: {"description": "Estado de habitacion invalido"},
     },
 )
@@ -181,6 +214,7 @@ def actualizar_estado_habitacion(
             db,
             habitacion_id,
             datos.estado,
+            usuario.id,
         )
     except habitacion_service.HabitacionNoEncontradaError as error:
         raise NoEncontradoError(str(error)) from error
@@ -223,13 +257,13 @@ def actualizar_limpieza_habitacion(
     "/{habitacion_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Eliminar habitacion",
-    description="Elimina una habitacion sin reservas futuras.",
+    description="Elimina una habitacion que nunca ha tenido reservas.",
     responses={
         204: {"description": "Habitacion eliminada"},
         401: {"description": "Token de acceso invalido o ausente"},
         403: {"description": "Se requiere el rol administrador"},
         404: {"description": "Habitacion no encontrada"},
-        409: {"description": "La habitacion tiene reservas futuras"},
+        409: {"description": "La habitacion tiene reservas registradas"},
     },
 )
 def eliminar_habitacion(
@@ -241,8 +275,7 @@ def eliminar_habitacion(
         habitacion_service.eliminar_habitacion(db, habitacion_id)
     except habitacion_service.HabitacionNoEncontradaError as error:
         raise NoEncontradoError(str(error)) from error
-    except habitacion_service.HabitacionConReservasFuturasError as error:
-        raise ConflictoError(str(error)) from error
+    _auditar(db, usuario, "DELETE", habitacion_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

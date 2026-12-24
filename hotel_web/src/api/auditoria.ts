@@ -1,6 +1,21 @@
 import { solicitar } from "./client";
+import { conParametros } from "./consulta";
 import type { components } from "./schema";
-export type EventoAuditoria = components["schemas"]["AuditoriaRead"];
-export type PaginaAuditoria = components["schemas"]["Pagina_AuditoriaRead_"];
-export interface FiltrosAuditoria { entidad?:string; accion?:string; desde?:string; hasta?:string; pagina:number; }
-export function listarAuditoria(f:FiltrosAuditoria) { const p=new URLSearchParams({pagina:String(f.pagina),tamano:"20"}); for(const k of ["entidad","accion","desde","hasta"] as const) if(f[k])p.set(k,f[k]!); return solicitar<PaginaAuditoria>(`/api/auditoria?${p}`); }
+
+type Esquemas = components["schemas"];
+export type EventoAuditoria = Esquemas["AuditoriaRead"];
+
+export interface FiltrosAuditoria {
+  entidad?: string;
+  usuarioId?: string;
+  desde?: string;
+  hasta?: string;
+  pagina: number;
+  tamano: number;
+}
+
+export function listarAuditoria(filtros: FiltrosAuditoria) {
+  return solicitar<Esquemas["Pagina_AuditoriaRead_"]>(
+    conParametros("/api/auditoria", { ...filtros }),
+  );
+}

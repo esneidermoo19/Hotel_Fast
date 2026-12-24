@@ -1,7 +1,8 @@
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.busqueda import CARACTER_ESCAPE, patron_contiene
 from app.core.errors import ConflictoError, NoEncontradoError
 from app.core.pagination import paginar_consulta
 from app.models import Huesped, Reserva, TipoDocumento
@@ -44,6 +45,23 @@ def _existe_documento(
     return db.scalar(consulta) is not None
 
 
+def condiciones_de_texto(q: str) -> list[ColumnElement[bool]]:
+    """Condiciones para buscar un huesped por texto libre.
+
+    Cada palabra debe aparecer en nombres, apellidos o documento, de modo que
+    "ana gomez" encuentra a quien tiene el nombre y el apellido en columnas
+    distintas.
+    """
+    return [
+        or_(
+            Huesped.nombres.ilike(patron, escape=CARACTER_ESCAPE),
+            Huesped.apellidos.ilike(patron, escape=CARACTER_ESCAPE),
+            Huesped.numero_documento.ilike(patron, escape=CARACTER_ESCAPE),
+        )
+        for patron in map(patron_contiene, q.split())
+    ]
+
+
 def listar_huespedes(
     db: Session,
     q: str | None = None,
@@ -54,12 +72,7 @@ def listar_huespedes(
 ) -> tuple[list[Huesped], int]:
     consulta = select(Huesped)
     if q:
-        patron = f"%{q.strip()}%"
-        consulta = consulta.where(
-            Huesped.nombres.ilike(patron)
-            | Huesped.apellidos.ilike(patron)
-            | Huesped.numero_documento.ilike(patron)
-        )
+        consulta = consulta.where(*condiciones_de_texto(q))
     if tipo_documento is not None:
         consulta = consulta.where(Huesped.tipo_documento == tipo_documento)
     if numero_documento:

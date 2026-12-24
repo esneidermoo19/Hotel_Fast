@@ -57,7 +57,7 @@ describe("cliente HTTP", () => {
     expect(error).toMatchObject({
       code: "NO_ENCONTRADO",
       status: 404,
-      message: "No se encontro el recurso solicitado.",
+      message: "No existe",
     });
   });
 
@@ -126,5 +126,55 @@ describe("cliente HTTP", () => {
     await expect(solicitar("/api/huespedes")).rejects.toBeInstanceOf(ApiError);
     expect(alExpirar).toHaveBeenCalledTimes(1);
     expect(obtenerRefreshToken()).toBeNull();
+  });
+
+  it.each([
+    ["no hay red", () => Promise.reject(new TypeError("Failed to fetch"))],
+    [
+      "el servidor limita las renovaciones",
+      () => Promise.resolve(respuestaJson({ detail: "Espera" }, 429)),
+    ],
+  ])("conserva la sesion cuando %s", async (_caso, responderRefresh) => {
+    const alExpirar = vi.fn();
+    establecerManejadorExpiracion(alExpirar);
+    fetchMock.mockImplementation((entrada) =>
+      urlDe(entrada).endsWith("/api/auth/refresh")
+        ? responderRefresh()
+        : Promise.resolve(
+            respuestaJson({ detail: "Vencido", code: "TOKEN_INVALIDO" }, 401),
+          ),
+    );
+    guardarTokens("token-viejo", "refresh-viejo");
+
+    await expect(solicitar("/api/huespedes")).rejects.toBeInstanceOf(ApiError);
+    expect(alExpirar).not.toHaveBeenCalled();
+    expect(obtenerRefreshToken()).toBe("refresh-viejo");
+  });
+
+  it("renueva con el token que dejo otra pestana", async () => {
+    guardarTokens("token-viejo", "refresh-viejo");
+    localStorage.setItem("hotel_web.refreshToken", "refresh-otra-pestana");
+    let enviado = "";
+    fetchMock.mockImplementation(async (entrada, opciones) => {
+      if (urlDe(entrada).endsWith("/api/auth/refresh")) {
+        enviado = String(opciones?.body);
+        return respuestaJson({
+          token: "token-nuevo",
+          refreshToken: "refresh-nuevo",
+          tokenType: "bearer",
+          expiresIn: 1800,
+        });
+      }
+      return new Headers(opciones?.headers).get("Authorization") ===
+        "Bearer token-nuevo"
+        ? respuestaJson({ ok: true })
+        : respuestaJson({ detail: "Vencido", code: "TOKEN_INVALIDO" }, 401);
+    });
+
+    await solicitar("/api/huespedes");
+
+    expect(JSON.parse(enviado)).toEqual({
+      refreshToken: "refresh-otra-pestana",
+    });
   });
 });

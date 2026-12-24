@@ -7,7 +7,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import get_current_user
 from app.core.errors import NoAutorizadoError
-from app.core.limiter import limite_login, limiter
+from app.core.limiter import limite_login, limite_refresh, limiter
 from app.core.security import create_access_token
 from app.models import Usuario
 from app.schemas.auth import (
@@ -73,7 +73,7 @@ def login(
         401: {"description": "Refresh token invalido"},
     },
 )
-@limiter.limit(limite_login())
+@limiter.limit(limite_refresh())
 def refrescar_token(
     request: Request,
     datos: RefreshRequest,

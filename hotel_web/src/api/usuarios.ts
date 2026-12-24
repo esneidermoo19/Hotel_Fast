@@ -1,11 +1,41 @@
 import { solicitar } from "./client";
+import { conParametros, cuerpo } from "./consulta";
 import type { components } from "./schema";
-export type UsuarioAdmin = components["schemas"]["UsuarioRead"];
-export type CrearUsuario = components["schemas"]["UsuarioCrear"];
-export type ActualizarUsuario = components["schemas"]["UsuarioActualizar"];
-export type RolUsuario = components["schemas"]["RolUsuario"];
-export type PaginaUsuarios = components["schemas"]["Pagina_UsuarioRead_"];
-export function listarUsuarios(q:string,pagina:number) { const p=new URLSearchParams({pagina:String(pagina),tamano:"10",soloActivos:"false"}); if(q.trim())p.set("q",q.trim()); return solicitar<PaginaUsuarios>(`/api/usuarios?${p}`); }
-export function crearUsuario(datos:CrearUsuario) { return solicitar<UsuarioAdmin>("/api/usuarios",{method:"POST",body:JSON.stringify(datos)}); }
-export function actualizarUsuario(id:number,datos:ActualizarUsuario) { return solicitar<UsuarioAdmin>(`/api/usuarios/${id}`,{method:"PUT",body:JSON.stringify(datos)}); }
-export function cambiarActivoUsuario(id:number,activo:boolean) { return solicitar<UsuarioAdmin>(`/api/usuarios/${id}/${activo?"reactivar":"desactivar"}`,{method:"POST"}); }
+
+type Esquemas = components["schemas"];
+export type UsuarioAdmin = Esquemas["UsuarioRead"];
+export type CrearUsuario = Esquemas["UsuarioCrear"];
+export type ActualizarUsuario = Esquemas["UsuarioActualizar"];
+export type RolUsuario = Esquemas["RolUsuario"];
+
+const RUTA = "/api/usuarios";
+
+export function listarUsuarios(filtros: {
+  q?: string;
+  pagina: number;
+  tamano: number;
+}) {
+  return solicitar<Esquemas["Pagina_UsuarioRead_"]>(conParametros(RUTA, filtros));
+}
+
+export function crearUsuario(datos: CrearUsuario) {
+  return solicitar<UsuarioAdmin>(RUTA, cuerpo("POST", datos));
+}
+
+export function actualizarUsuario(id: number, datos: ActualizarUsuario) {
+  return solicitar<UsuarioAdmin>(`${RUTA}/${id}`, cuerpo("PUT", datos));
+}
+
+export function cambiarActivoUsuario(id: number, activo: boolean) {
+  return solicitar<UsuarioAdmin>(
+    `${RUTA}/${id}/${activo ? "reactivar" : "desactivar"}`,
+    { method: "POST" },
+  );
+}
+
+export function restablecerPassword(id: number, passwordNuevo: string) {
+  return solicitar<void>(
+    `${RUTA}/${id}/restablecer-password`,
+    cuerpo("POST", { passwordNuevo }),
+  );
+}

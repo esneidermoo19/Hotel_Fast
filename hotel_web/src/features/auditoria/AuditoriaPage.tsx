@@ -1,10 +1,171 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+
 import { listarAuditoria } from "@/api/auditoria";
-import { mensajeDeError } from "@/api/errors";
-import { EstadoCarga } from "@/components/estados/EstadoCarga";
+import { listarHabitaciones } from "@/api/habitaciones";
+import { listarUsuarios } from "@/api/usuarios";
 import { EstadoError } from "@/components/estados/EstadoError";
-import { Boton } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-export function AuditoriaPage(){const[page,setPage]=useState(1);const[filters,setFilters]=useState({entidad:"",accion:"",desde:"",hasta:""});const q=useQuery({queryKey:["auditoria",page,filters],queryFn:()=>listarAuditoria({...filters,pagina:page})});return <div className="space-y-6"><header><h2 className="font-display text-3xl">Auditoría</h2><p className="mt-2 text-sm text-muted-foreground">Registro de acciones del sistema.</p></header><Card><CardContent className="p-4"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{([["entidad","Entidad"],["accion","Acción"],["desde","Desde"],["hasta","Hasta"]] as const).map(([k,label])=><label key={k} className="text-sm">{label}<Input className="mt-1" type={k==="desde"||k==="hasta"?"date":"text"} value={filters[k]} onChange={e=>{setFilters({...filters,[k]:e.target.value});setPage(1)}}/></label>)}</div>{q.isPending?<EstadoCarga mensaje="Cargando auditoría..."/>:null}{q.isError?<EstadoError mensaje={mensajeDeError(q.error)} onReintentar={()=>void q.refetch()}/>:null}<div className="mt-4 space-y-3">{q.data?.items.map(a=><details key={a.id} className="rounded-md border p-4"><summary className="cursor-pointer"><span className="font-medium">{a.accion}</span> · {a.entidad}{a.entidadId?` #${a.entidadId}`:""}<span className="block text-xs text-muted-foreground">{new Date(a.createdAt).toLocaleString("es-CO")} · Usuario {a.usuarioId??"sistema"}</span></summary><pre className="mt-3 overflow-x-auto rounded bg-muted p-3 text-xs">{JSON.stringify(a.detalle,null,2)??"Sin detalle"}</pre></details>)}</div><div className="mt-4 flex justify-between text-sm"><span>{q.data?.total??0} eventos</span><div className="flex gap-2"><Boton size="sm" variant="outline" disabled={page<=1} onClick={()=>setPage(page-1)}>Anterior</Boton><Boton size="sm" variant="outline" disabled={!q.data||page*20>=q.data.total} onClick={()=>setPage(page+1)}>Siguiente</Boton></div></div></CardContent></Card></div>}
+import { EstadoVacio } from "@/components/estados/EstadoVacio";
+import { EsqueletoLista } from "@/components/estados/Esqueleto";
+import { EncabezadoPagina } from "@/components/layout/EncabezadoPagina";
+import { Campo } from "@/components/ui/campo";
+import { Input, Selector } from "@/components/ui/input";
+import { Paginacion } from "@/components/ui/paginacion";
+import { Superficie } from "@/components/ui/tabla";
+import { formatearFechaHora } from "@/lib/fechas";
+
+import { ENTIDADES, describirEvento, nombreLegible } from "./describir-evento";
+
+const TAMANO = 20;
+const SIN_FILTROS = { entidad: "", usuarioId: "", desde: "", hasta: "" };
+
+function textoDeValor(valor: unknown): string {
+  if (valor === null || valor === undefined || valor === "") {
+    return "Vacío";
+  }
+  return typeof valor === "object" ? JSON.stringify(valor) : String(valor);
+}
+
+export function AuditoriaPage() {
+  const [pagina, setPagina] = useState(1);
+  const [filtros, setFiltros] = useState(SIN_FILTROS);
+  const consulta = useQuery({
+    queryKey: ["auditoria", pagina, filtros],
+    queryFn: () => listarAuditoria({ ...filtros, pagina, tamano: TAMANO }),
+    placeholderData: keepPreviousData,
+  });
+  const usuarios = useQuery({
+    queryKey: ["usuarios", "todos"],
+    queryFn: () => listarUsuarios({ pagina: 1, tamano: 100 }),
+  });
+  const habitaciones = useQuery({
+    queryKey: ["habitaciones"],
+    queryFn: listarHabitaciones,
+  });
+  const nombres = new Map([
+    ...(usuarios.data?.items ?? []).map(
+      ({ id, nombre }) => [`usuarios:${id}`, nombre] as const,
+    ),
+    ...(habitaciones.data ?? []).map(
+      ({ id, numero }) => [`Habitacion:${id}`, String(numero)] as const,
+    ),
+  ]);
+
+  const cambiar = (campo: keyof typeof SIN_FILTROS) => ({
+    value: filtros[campo],
+    onChange: (evento: { target: { value: string } }) => {
+      setFiltros({ ...filtros, [campo]: evento.target.value });
+      setPagina(1);
+    },
+  });
+
+  return (
+    <>
+      <EncabezadoPagina
+        titulo="Auditoría"
+        descripcion="Quién hizo qué, y cuándo."
+      />
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:max-w-4xl lg:grid-cols-4">
+        <Campo etiqueta="Persona">
+          <Selector {...cambiar("usuarioId")}>
+            <option value="">Todas</option>
+            {usuarios.data?.items.map(({ id, nombre }) => (
+              <option key={id} value={id}>
+                {nombre}
+              </option>
+            ))}
+          </Selector>
+        </Campo>
+        <Campo etiqueta="Sobre">
+          <Selector {...cambiar("entidad")}>
+            <option value="">Todo</option>
+            {Object.entries(ENTIDADES).map(([valor, nombre]) => (
+              <option key={valor} value={valor}>
+                {nombreLegible(nombre)}
+              </option>
+            ))}
+          </Selector>
+        </Campo>
+        <Campo etiqueta="Desde">
+          <Input type="date" max={filtros.hasta || undefined} {...cambiar("desde")} />
+        </Campo>
+        <Campo etiqueta="Hasta">
+          <Input type="date" min={filtros.desde || undefined} {...cambiar("hasta")} />
+        </Campo>
+      </div>
+
+      <Superficie aria-busy={consulta.isFetching}>
+        {consulta.isPending ? <EsqueletoLista filas={8} /> : null}
+        {consulta.isError ? (
+          <EstadoError
+            titulo="No se pudo cargar la auditoría"
+            error={consulta.error}
+            onReintentar={() => void consulta.refetch()}
+          />
+        ) : null}
+        {consulta.data?.items.length === 0 ? (
+          <EstadoVacio titulo="No hay registros con estos filtros" />
+        ) : null}
+        {consulta.data && consulta.data.items.length > 0 ? (
+          <>
+            <ul className="divide-y">
+              {consulta.data.items.map((evento) => {
+                const detalle = Object.entries(evento.detalle ?? {});
+                const resumen = (
+                  <>
+                    <span className="block font-semibold">
+                      {describirEvento(evento, nombres)}
+                    </span>
+                    <span className="block text-sm text-muted-foreground">
+                      {evento.usuarioId
+                        ? (nombres.get(`usuarios:${evento.usuarioId}`) ??
+                          `Usuario n.º ${evento.usuarioId}`)
+                        : "Sistema"}
+                      , {formatearFechaHora(evento.createdAt)}
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={evento.id}>
+                    {detalle.length > 0 ? (
+                      <details>
+                        <summary className="cursor-pointer px-4 py-3 marker:text-muted-foreground hover:bg-accent/60 focus-visible:-outline-offset-2">
+                          <span className="inline-block w-[calc(100%-1.5rem)] align-top">
+                            {resumen}
+                          </span>
+                        </summary>
+                        <dl className="grid gap-x-6 gap-y-2 bg-muted px-9 py-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                          {detalle.map(([clave, valor]) => (
+                            <div key={clave}>
+                              <dt className="text-muted-foreground">
+                                {nombreLegible(clave)}
+                              </dt>
+                              <dd className="break-words font-semibold">
+                                {textoDeValor(valor)}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </details>
+                    ) : (
+                      <div className="py-3 pl-9 pr-4">{resumen}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="border-t px-4 py-3">
+              <Paginacion
+                pagina={pagina}
+                tamano={TAMANO}
+                total={consulta.data.total}
+                nombre={["registro", "registros"]}
+                onCambiar={setPagina}
+              />
+            </div>
+          </>
+        ) : null}
+      </Superficie>
+    </>
+  );
+}

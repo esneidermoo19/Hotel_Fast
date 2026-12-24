@@ -4,14 +4,15 @@ Este módulo expone `calcular_cuenta`, de firma estable, para ser reutilizada
 por el check-out (A4) y el endpoint de consulta de cuenta.
 """
 
+from collections.abc import Collection
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, case, func, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NoEncontradoError
-from app.models import Consumo, Pago, Reserva, TipoPago
+from app.models import Consumo, EstadoReserva, Pago, Reserva, TipoPago
 from app.schemas.cuenta import CuentaDetalleConsumo, CuentaDetallePago, CuentaRead
 
 TWO_DECIMALS = Decimal("0.01")
@@ -31,6 +32,64 @@ def _cuantizar(valor: Decimal | int) -> Decimal:
     if isinstance(valor, int):
         valor = Decimal(valor)
     return valor.quantize(TWO_DECIMALS, rounding=ROUND_HALF_UP)
+
+
+def saldos_pendientes(
+    db: Session,
+    *,
+    reserva_ids: Collection[int] | None = None,
+    estados: Collection[EstadoReserva] | None = None,
+) -> dict[int, Decimal]:
+    """Saldo pendiente de varias reservas, indexado por id de reserva.
+
+    Aplica la misma formula que `calcular_cuenta` con tres consultas en total,
+    sin importar cuantas reservas haya, para no calcular cuenta por cuenta.
+    """
+    reservas = select(
+        Reserva.id,
+        Reserva.precio_noche_aplicado,
+        Reserva.fecha_entrada,
+        Reserva.fecha_salida,
+    )
+    if reserva_ids is not None:
+        reservas = reservas.where(Reserva.id.in_(reserva_ids))
+    if estados is not None:
+        reservas = reservas.where(Reserva.estado.in_(estados))
+    saldos: dict[int, Decimal] = {
+        reserva_id: precio * _calcular_noches(entrada, salida)
+        for reserva_id, precio, entrada, salida in db.execute(reservas)
+    }
+    if not saldos:
+        return {}
+
+    alcance = reservas.with_only_columns(Reserva.id)
+    consumos = (
+        select(
+            Consumo.reserva_id,
+            func.sum(Consumo.precio_unitario * Consumo.cantidad),
+        )
+        .where(Consumo.anulado.is_(False), Consumo.reserva_id.in_(alcance))
+        .group_by(Consumo.reserva_id)
+    )
+    for reserva_id, total in db.execute(consumos):
+        saldos[reserva_id] += Decimal(total)
+
+    pagos = (
+        select(Pago.reserva_id, suma_neta_de_pagos())
+        .where(Pago.anulado.is_(False), Pago.reserva_id.in_(alcance))
+        .group_by(Pago.reserva_id)
+    )
+    for reserva_id, total in db.execute(pagos):
+        saldos[reserva_id] -= Decimal(total)
+
+    return {reserva_id: _cuantizar(saldo) for reserva_id, saldo in saldos.items()}
+
+
+def suma_neta_de_pagos() -> ColumnElement[Decimal]:
+    """Expresion SQL que suma los pagos y resta los reembolsos."""
+    return func.sum(
+        case((Pago.tipo == TipoPago.REEMBOLSO, -Pago.monto), else_=Pago.monto)
+    )
 
 
 def calcular_cuenta(db: Session, reserva_id: int) -> CuentaRead:

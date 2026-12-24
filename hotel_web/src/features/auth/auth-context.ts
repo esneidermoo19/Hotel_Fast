@@ -6,6 +6,9 @@ import type { UsuarioSesion } from "@/api/tipos";
 export interface ContextoAuth {
   usuario: UsuarioSesion | null;
   cargando: boolean;
+  /** Hay una sesion guardada, pero el servidor no respondio al restaurarla. */
+  sinConexion: boolean;
+  reintentarSesion: () => void;
   autenticado: boolean;
   login: (credenciales: Credenciales) => Promise<void>;
   logout: () => Promise<void>;

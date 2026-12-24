@@ -1,7 +1,7 @@
 """Resumen operativo y financiero del hotel para el dashboard.
 
 Agrupa conteos sobre los modelos existentes (Reserva, Habitacion y Pago) y
-sobre las cuentas calculadas por `cuenta_service.calcular_cuenta`. No crea
+sobre los saldos calculados por `cuenta_service`. No crea
 tablas ni campos nuevos: todo sale de lo que el dominio ya guarda.
 """
 
@@ -13,9 +13,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.tiempo import limites_utc_del_dia
-from app.models import EstadoHabitacion, EstadoReserva, Habitacion, Pago, Reserva, TipoPago
+from app.models import EstadoHabitacion, EstadoReserva, Habitacion, Pago, Reserva
 from app.schemas.dashboard import DashboardRead
-from app.services.cuenta_service import calcular_cuenta
+from app.services.cuenta_service import saldos_pendientes, suma_neta_de_pagos
 from app.services.pago_service import ESTADOS_CON_PAGOS
 from app.services.reserva_service import ESTADOS_QUE_BLOQUEAN
 
@@ -51,35 +51,23 @@ def _neto_pagos(
     Los pagos de tipo REEMBOLSO restan (son devoluciones). Un rango `None` no
     restringe: suma todos los pagos vigentes de la historia.
     """
-    consulta = select(Pago).where(Pago.anulado.is_(False))
+    consulta = select(suma_neta_de_pagos()).where(Pago.anulado.is_(False))
     if inicio is not None:
         consulta = consulta.where(Pago.fecha_pago >= inicio)
     if fin is not None:
         consulta = consulta.where(Pago.fecha_pago < fin)
-    total = sum(
-        (pago.monto if pago.tipo != TipoPago.REEMBOLSO else -pago.monto)
-        for pago in db.scalars(consulta).all()
-    )
-    return _cuantizar(total)
+    return _cuantizar(Decimal(db.scalar(consulta) or 0))
 
 
 def _cuentas_con_saldo_pendiente(db: Session) -> int:
     """Cuenta las reservas con saldo pendiente mayor que cero.
 
     Solo se miran las cuentas que el dominio considera vigentes
-    (`ESTADOS_CON_PAGOS`): canceladas y no-show quedan fuera. El calculo es el
-    de `calcular_cuenta`, sin duplicar la formula.
+    (`ESTADOS_CON_PAGOS`): canceladas y no-show quedan fuera. La formula es la
+    de `cuenta_service`, sin duplicarla.
     """
-    stmt = (
-        select(Reserva.id)
-        .where(Reserva.estado.in_(tuple(ESTADOS_CON_PAGOS)))
-        .order_by(Reserva.id)
-    )
-    pendientes = 0
-    for reserva_id in db.scalars(stmt):
-        if calcular_cuenta(db, reserva_id).saldo_pendiente > 0:
-            pendientes += 1
-    return pendientes
+    saldos = saldos_pendientes(db, estados=ESTADOS_CON_PAGOS)
+    return sum(1 for saldo in saldos.values() if saldo > 0)
 
 
 def resumen_dashboard(db: Session, hoy: date) -> DashboardRead:

@@ -9,16 +9,20 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
 from app.core.errors import (
+    ConflictoError,
     FormatoImagenInvalidoError,
     ImagenMuyGrandeError,
     MaximoImagenesError,
     NoEncontradoError,
+    ReglaNegocioError,
 )
 from app.models import (
     EstadoHabitacion,
     EstadoLimpieza,
+    EstadoReserva,
     Habitacion,
     HabitacionImagen,
+    Reserva,
     TipoHabitacion,
 )
 from app.schemas.habitacion import (
@@ -34,6 +38,8 @@ logger = logging.getLogger(__name__)
 
 # Accion de auditoria del cambio de estado de limpieza de una habitacion.
 ACCION_LIMPIEZA_HABITACION = "LIMPIEZA"
+# Accion de auditoria del cambio manual de estado operativo.
+ACCION_ESTADO_HABITACION = "CAMBIAR_ESTADO"
 
 # Acciones de auditoria para la gestion de imagenes de habitaciones.
 ACCION_SUBIR_IMAGEN = "CREAR"
@@ -60,9 +66,24 @@ class NumeroHabitacionDuplicadoError(ValueError):
         super().__init__(f"Ya existe una habitacion con el numero {numero}")
 
 
-class HabitacionConReservasFuturasError(ValueError):
+class HabitacionConReservasError(ConflictoError):
+    codigo = "HABITACION_CON_RESERVAS"
+
     def __init__(self) -> None:
-        super().__init__("No se puede eliminar una habitacion con reservas futuras")
+        super().__init__(
+            "No se puede eliminar una habitacion con reservas registradas; "
+            "pasala a mantenimiento si ya no se usa"
+        )
+
+
+class HabitacionConHuespedError(ReglaNegocioError):
+    codigo = "HABITACION_CON_HUESPED"
+
+    def __init__(self, codigo_reserva: str) -> None:
+        super().__init__(
+            "La habitacion tiene un huesped alojado "
+            f"(reserva {codigo_reserva}); registra primero el check-out"
+        )
 
 
 def listar_habitaciones(
@@ -171,19 +192,71 @@ def actualizar_habitacion(
     )
     if existente is not None:
         raise NumeroHabitacionDuplicadoError(datos.numero)
-    for campo, valor in datos.model_dump().items():
+    cambios = datos.model_dump()
+    if "estado" not in datos.model_fields_set:
+        # El estado tiene valor por defecto: sin esto, editar el precio sin
+        # enviar el estado dejaria DISPONIBLE una habitacion ocupada.
+        del cambios["estado"]
+    elif datos.estado != habitacion.estado:
+        _validar_cambio_de_estado(db, habitacion_id, datos.estado)
+    for campo, valor in cambios.items():
         setattr(habitacion, campo, valor)
     return _guardar_habitacion(db, habitacion)
+
+
+def _validar_cambio_de_estado(
+    db: Session,
+    habitacion_id: int,
+    estado: EstadoHabitacion,
+) -> None:
+    """Impide liberar a mano una habitacion con un huesped en CHECK_IN."""
+    if estado is not EstadoHabitacion.DISPONIBLE:
+        return
+    codigo = db.scalar(
+        select(Reserva.codigo)
+        .where(
+            Reserva.habitacion_id == habitacion_id,
+            Reserva.estado == EstadoReserva.CHECK_IN,
+        )
+        .limit(1)
+    )
+    if codigo is not None:
+        raise HabitacionConHuespedError(codigo)
 
 
 def actualizar_estado_habitacion(
     db: Session,
     habitacion_id: int,
     estado: EstadoHabitacion,
+    usuario_id: int,
 ) -> Habitacion:
-    habitacion = obtener_habitacion(db, habitacion_id)
-    habitacion.estado = estado
-    return _guardar_habitacion(db, habitacion)
+    """Cambia el estado operativo y lo registra en la auditoria.
+
+    Bloquea la fila para no cruzarse con un check-in o check-out simultaneo.
+    """
+    habitacion = db.get(Habitacion, habitacion_id, with_for_update=True)
+    if habitacion is None:
+        raise HabitacionNoEncontradaError
+    _validar_cambio_de_estado(db, habitacion_id, estado)
+    estado_anterior = habitacion.estado
+
+    def mutar() -> None:
+        habitacion.estado = estado
+
+    ejecutar_con_auditoria(
+        db,
+        mutar=mutar,
+        detalle={
+            "estado_anterior": estado_anterior.value,
+            "estado_nuevo": estado.value,
+        },
+        usuario_id=usuario_id,
+        accion=ACCION_ESTADO_HABITACION,
+        entidad="Habitacion",
+        entidad_id=habitacion.id,
+    )
+    db.refresh(habitacion)
+    return habitacion
 
 
 def actualizar_limpieza(
@@ -228,8 +301,14 @@ def actualizar_limpieza(
 
 def eliminar_habitacion(db: Session, habitacion_id: int) -> None:
     habitacion = obtener_habitacion(db, habitacion_id)
+    # reservas.habitacion_id es RESTRICT: se comprueba antes para responder un
+    # 409 claro en lugar de un error de base de datos.
+    con_reservas = db.scalar(
+        select(Reserva.id).where(Reserva.habitacion_id == habitacion_id).limit(1)
+    )
+    if con_reservas is not None:
+        raise HabitacionConReservasError
     rutas = [imagen.ruta for imagen in habitacion.imagenes]
-    # El servicio de reservas podra lanzar esta excepcion cuando se incorpore.
     db.delete(habitacion)
     db.commit()
     for ruta in rutas:

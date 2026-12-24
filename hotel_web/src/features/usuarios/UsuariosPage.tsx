@@ -1,12 +1,202 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { cambiarActivoUsuario, crearUsuario, listarUsuarios, type CrearUsuario, type RolUsuario } from "@/api/usuarios";
-import { mensajeDeError } from "@/api/errors";
-import { EstadoCarga } from "@/components/estados/EstadoCarga";
+
+import {
+  cambiarActivoUsuario,
+  listarUsuarios,
+  type UsuarioAdmin,
+} from "@/api/usuarios";
 import { EstadoError } from "@/components/estados/EstadoError";
+import { EstadoVacio } from "@/components/estados/EstadoVacio";
+import { EsqueletoLista } from "@/components/estados/Esqueleto";
+import { EncabezadoPagina } from "@/components/layout/EncabezadoPagina";
+import { Avatar } from "@/components/ui/avatar";
 import { Boton } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Confirmacion } from "@/components/ui/confirmacion";
+import { Estado } from "@/components/ui/estado";
+import { Buscador } from "@/components/ui/filtros";
+import { Paginacion } from "@/components/ui/paginacion";
+import { Superficie } from "@/components/ui/tabla";
 import { useAuth } from "@/features/auth/auth-context";
-export function UsuariosPage(){const{usuario}=useAuth();const qc=useQueryClient();const[qtext,setQ]=useState("");const[page,setPage]=useState(1);const[open,setOpen]=useState(false);const[error,setError]=useState("");const q=useQuery({queryKey:["usuarios",qtext,page],queryFn:()=>listarUsuarios(qtext,page)});const crear=useMutation({mutationFn:(d:CrearUsuario)=>crearUsuario(d),onSuccess:()=>{setOpen(false);setError("");void qc.invalidateQueries({queryKey:["usuarios"]})},onError:e=>setError(mensajeDeError(e))});const activo=useMutation({mutationFn:({id,on}:{id:number;on:boolean})=>cambiarActivoUsuario(id,on),onSuccess:()=>void qc.invalidateQueries({queryKey:["usuarios"]}),onError:e=>setError(mensajeDeError(e))});function enviar(e:React.FormEvent<HTMLFormElement>){e.preventDefault();const f=new FormData(e.currentTarget);crear.mutate({username:String(f.get("username")),email:String(f.get("email")),nombre:String(f.get("nombre")),password:String(f.get("password")),role:String(f.get("role")) as RolUsuario})}return <div className="space-y-6"><header className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-display text-3xl">Usuarios</h2><p className="mt-2 text-sm text-muted-foreground">Cuentas y permisos del personal.</p></div><Boton onClick={()=>setOpen(!open)}>{open?"Cerrar":"Nuevo usuario"}</Boton></header>{error?<EstadoError mensaje={error}/>:null}{open?<Card><CardContent className="p-5"><form onSubmit={enviar} className="grid gap-3 sm:grid-cols-2"><label className="text-sm">Nombre<input name="nombre" required maxLength={120} className={field}/></label><label className="text-sm">Usuario<input name="username" required minLength={3} maxLength={64} pattern="[A-Za-z0-9._-]+" className={field}/></label><label className="text-sm">Correo<input name="email" type="email" required className={field}/></label><label className="text-sm">Rol<select name="role" className={field}><option value="RECEPCION">Recepción</option><option value="ADMIN">Administrador</option></select></label><label className="text-sm sm:col-span-2">Contraseña inicial<input name="password" type="password" required className={field}/></label><div className="flex justify-end sm:col-span-2"><Boton type="submit" disabled={crear.isPending}>{crear.isPending?"Creando...":"Crear usuario"}</Boton></div></form></CardContent></Card>:null}<Card><CardContent className="p-4"><Input value={qtext} onChange={e=>{setQ(e.target.value);setPage(1)}} placeholder="Buscar por nombre, usuario o correo" aria-label="Buscar usuarios"/><div className="mt-4 divide-y divide-border">{q.isPending?<EstadoCarga mensaje="Cargando usuarios..."/>:null}{q.isError?<EstadoError mensaje={mensajeDeError(q.error)} onReintentar={()=>void q.refetch()}/>:null}{q.data?.items.map(u=><div key={u.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{u.nombre} <span className="text-xs text-muted-foreground">@{u.username}</span></p><p className="text-sm text-muted-foreground">{u.email} · {u.role==="ADMIN"?"Administrador":"Recepción"} · {u.activo?"Activo":"Inactivo"}</p></div>{u.id!==usuario?.id?<Boton size="sm" variant="outline" disabled={activo.isPending} onClick={()=>activo.mutate({id:u.id,on:!u.activo})}>{u.activo?"Desactivar":"Reactivar"}</Boton>:<span className="text-xs text-muted-foreground">Tu cuenta</span>}</div>)}</div><div className="mt-3 flex items-center justify-between text-sm"><span>{q.data?.total??0} usuarios</span><div className="flex gap-2"><Boton size="sm" variant="outline" disabled={page<=1} onClick={()=>setPage(page-1)}>Anterior</Boton><Boton size="sm" variant="outline" disabled={!q.data||page*10>=q.data.total} onClick={()=>setPage(page+1)}>Siguiente</Boton></div></div></CardContent></Card></div>}
-const field="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
+import { ROL } from "@/lib/etiquetas";
+import { useOperacion } from "@/lib/useOperacion";
+import { useValorDiferido } from "@/lib/useValorDiferido";
+
+import { FormularioUsuario, RestablecerPassword } from "./FormularioUsuario";
+
+const TAMANO = 15;
+
+type Abierto =
+  | { accion: "crear" }
+  | { accion: "editar" | "password" | "activo"; usuario: UsuarioAdmin };
+
+export function UsuariosPage() {
+  const { usuario: propio } = useAuth();
+  const [texto, setTexto] = useState("");
+  const [pagina, setPagina] = useState(1);
+  const [abierto, setAbierto] = useState<Abierto | null>(null);
+  const q = useValorDiferido(texto.trim());
+  const cerrar = () => setAbierto(null);
+
+  const consulta = useQuery({
+    queryKey: ["usuarios", "lista", q, pagina],
+    queryFn: () => listarUsuarios({ q, pagina, tamano: TAMANO }),
+    placeholderData: keepPreviousData,
+  });
+  const activar = useOperacion({
+    ejecutar: ({ id, activo }: { id: number; activo: boolean }) =>
+      cambiarActivoUsuario(id, activo),
+    exito: ({ nombre, activo }) =>
+      `${nombre} ${activo ? "puede entrar de nuevo" : "ya no puede entrar"}.`,
+    alTerminar: cerrar,
+  });
+
+  return (
+    <>
+      <EncabezadoPagina
+        titulo="Usuarios"
+        descripcion="Quién del equipo puede entrar y qué puede ver."
+      >
+        <Boton variant="outline" onClick={() => setAbierto({ accion: "crear" })}>
+          <Plus aria-hidden />
+          Nuevo usuario
+        </Boton>
+      </EncabezadoPagina>
+      <Buscador
+        aria-label="Buscar usuarios"
+        placeholder="Nombre, usuario o correo"
+        className="mb-4 max-w-md"
+        value={texto}
+        onChange={(evento) => {
+          setTexto(evento.target.value);
+          setPagina(1);
+        }}
+      />
+
+      <Superficie aria-busy={consulta.isFetching}>
+        {consulta.isPending ? <EsqueletoLista /> : null}
+        {consulta.isError ? (
+          <EstadoError
+            titulo="No se pudieron cargar los usuarios"
+            error={consulta.error}
+            onReintentar={() => void consulta.refetch()}
+          />
+        ) : null}
+        {consulta.data?.items.length === 0 ? (
+          <EstadoVacio titulo={`Nadie coincide con “${q}”`} />
+        ) : null}
+        {consulta.data && consulta.data.items.length > 0 ? (
+          <>
+            <ul className="divide-y">
+              {consulta.data.items.map((usuario) => {
+                const esPropio = usuario.id === propio?.id;
+                return (
+                  <li
+                    key={usuario.id}
+                    className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5"
+                  >
+                    <Avatar nombre={usuario.nombre} />
+                    <div className="min-w-0 flex-1 basis-56">
+                      <p className="flex flex-wrap items-center gap-x-2 font-semibold">
+                        {usuario.nombre}
+                        {esPropio ? (
+                          <span className="text-sm font-normal text-muted-foreground">
+                            (tú)
+                          </span>
+                        ) : null}
+                        {usuario.activo ? null : (
+                          <Estado tono="inactiva">Desactivado</Estado>
+                        )}
+                      </p>
+                      <p className="truncate text-sm text-muted-foreground">
+                        {usuario.username}, {usuario.email}
+                      </p>
+                      <p className="text-sm md:hidden">{ROL[usuario.role]}</p>
+                    </div>
+                    <p className="hidden w-32 text-sm md:block">{ROL[usuario.role]}</p>
+                    <div className="flex flex-wrap gap-1.5 md:w-[23rem] md:justify-end">
+                      <Boton
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setAbierto({ accion: "editar", usuario })}
+                      >
+                        Editar
+                      </Boton>
+                      {esPropio ? null : (
+                        <>
+                          <Boton
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              setAbierto({ accion: "password", usuario })
+                            }
+                          >
+                            Nueva contraseña
+                          </Boton>
+                          <Boton
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              activar.reset();
+                              setAbierto({ accion: "activo", usuario });
+                            }}
+                          >
+                            {usuario.activo ? "Desactivar" : "Reactivar"}
+                          </Boton>
+                        </>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="border-t px-4 py-3">
+              <Paginacion
+                pagina={pagina}
+                tamano={TAMANO}
+                total={consulta.data.total}
+                nombre={["usuario", "usuarios"]}
+                onCambiar={setPagina}
+              />
+            </div>
+          </>
+        ) : null}
+      </Superficie>
+
+      {abierto?.accion === "crear" ? <FormularioUsuario onCerrar={cerrar} /> : null}
+      {abierto?.accion === "editar" ? (
+        <FormularioUsuario
+          usuario={abierto.usuario}
+          esPropio={abierto.usuario.id === propio?.id}
+          onCerrar={cerrar}
+        />
+      ) : null}
+      {abierto?.accion === "password" ? (
+        <RestablecerPassword usuario={abierto.usuario} onCerrar={cerrar} />
+      ) : null}
+      {abierto?.accion === "activo" ? (
+        <Confirmacion
+          titulo={`${abierto.usuario.activo ? "Desactivar" : "Reactivar"} a ${abierto.usuario.nombre}`}
+          accion={abierto.usuario.activo ? "Desactivar" : "Reactivar"}
+          destructiva={abierto.usuario.activo}
+          ocupado={activar.isPending}
+          error={activar.error}
+          onConfirmar={() =>
+            activar.mutate({
+              id: abierto.usuario.id,
+              activo: !abierto.usuario.activo,
+            })
+          }
+          onCerrar={cerrar}
+        >
+          <p>
+            {abierto.usuario.activo
+              ? "Se cerrarán sus sesiones y no podrá entrar. Su historial se conserva y puedes reactivarlo cuando quieras."
+              : "Podrá entrar de nuevo con su usuario y contraseña de antes."}
+          </p>
+        </Confirmacion>
+      ) : null}
+    </>
+  );
+}

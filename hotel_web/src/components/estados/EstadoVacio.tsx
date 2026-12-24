@@ -1,38 +1,19 @@
-import type { LucideIcon } from "lucide-react";
-
-import { cn } from "@/lib/utils";
+import type { ReactNode } from "react";
 
 export interface EstadoVacioProps {
   titulo: string;
   descripcion?: string;
-  icono?: LucideIcon;
-  className?: string;
+  children?: ReactNode;
 }
 
-export function EstadoVacio({
-  titulo,
-  descripcion,
-  icono: Icono,
-  className,
-}: EstadoVacioProps) {
+export function EstadoVacio({ titulo, descripcion, children }: EstadoVacioProps) {
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/60 px-6 py-14 text-center",
-        className,
-      )}
-    >
-      {Icono ? (
-        <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Icono className="h-6 w-6" aria-hidden />
-        </span>
-      ) : null}
-      <h3 className="text-base font-semibold">{titulo}</h3>
+    <div className="flex flex-col items-start gap-1 px-6 py-10">
+      <p className="font-semibold">{titulo}</p>
       {descripcion ? (
-        <p className="mt-2 max-w-md text-sm text-muted-foreground">
-          {descripcion}
-        </p>
+        <p className="max-w-prose text-sm text-muted-foreground">{descripcion}</p>
       ) : null}
+      {children ? <div className="mt-3 flex flex-wrap gap-2">{children}</div> : null}
     </div>
   );
 }

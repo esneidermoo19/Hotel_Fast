@@ -21,3 +21,13 @@ if (!window.matchMedia) {
     })),
   });
 }
+
+// jsdom no implementa los dialogos modales nativos.
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.open = false;
+  };
+}

@@ -9,6 +9,7 @@ from app.core.errors import ConflictoError, NoEncontradoError
 from app.core.pagination import PaginacionParams
 from app.models import RolUsuario, Usuario
 from app.schemas.usuario import (
+    RestablecerPasswordRequest,
     UsuarioActualizar,
     UsuarioCrear,
     UsuarioPagina,
@@ -261,10 +262,13 @@ def reactivar_usuario(
         401: {"description": "Token de acceso invalido o ausente"},
         403: {"description": "Se requiere el rol administrador"},
         404: {"description": "Usuario no encontrado"},
-        409: {"description": "No puedes eliminar tu propia cuenta"},
+        409: {
+            "description": "Es tu propia cuenta o ya registro operaciones"
+        },
     },
 )
 def eliminar_usuario(
+    request: Request,
     usuario_id: int,
     db: Annotated[Session, Depends(get_db)],
     usuario: Annotated[Usuario, Depends(solo_administradores)],
@@ -272,11 +276,63 @@ def eliminar_usuario(
     """Baja fisica. La API usa desactivar en el flujo normal; esto es para
     limpiar cuentas creadas por error."""
     try:
-        objetivo = usuario_service.obtener_usuario(db, usuario_id)
+        usuario_service.eliminar_usuario(db, usuario_id, usuario_actual=usuario)
     except usuario_service.UsuarioNoEncontradoError as error:
         raise NoEncontradoError(str(error)) from error
-    if objetivo.id == usuario.id:
-        raise ConflictoError("No puedes eliminar tu propia cuenta")
-    db.delete(objetivo)
-    db.commit()
+    except usuario_service.NoSePuedeModificarASiMismoError as error:
+        raise ConflictoError("No puedes eliminar tu propia cuenta") from error
+    auditoria_service.registrar_auditoria(
+        db,
+        usuario_id=usuario.id,
+        accion="ELIMINAR_USUARIO",
+        entidad="usuarios",
+        entidad_id=usuario_id,
+        ip=request.client.host if request.client else None,
+    )
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{usuario_id}/restablecer-password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Restablecer contrasena de un usuario",
+    description=(
+        "Asigna una contrasena nueva a otra cuenta y cierra todas sus "
+        "sesiones. La propia contrasena se cambia en /api/auth/cambiar-password."
+    ),
+    responses={
+        204: {"description": "Contrasena restablecida"},
+        401: {"description": "Token de acceso invalido o ausente"},
+        403: {"description": "Se requiere el rol administrador"},
+        404: {"description": "Usuario no encontrado"},
+        409: {"description": "No puedes restablecer tu propia contrasena"},
+        422: {"description": "La contrasena no cumple la regla de fortaleza"},
+    },
+)
+def restablecer_password_usuario(
+    request: Request,
+    usuario_id: int,
+    datos: RestablecerPasswordRequest,
+    db: Annotated[Session, Depends(get_db)],
+    usuario: Annotated[Usuario, Depends(solo_administradores)],
+) -> Response:
+    try:
+        usuario_service.restablecer_password(
+            db,
+            usuario_id,
+            password_nuevo=datos.password_nuevo,
+            usuario_actual=usuario,
+        )
+    except usuario_service.UsuarioNoEncontradoError as error:
+        raise NoEncontradoError(str(error)) from error
+    except usuario_service.NoSePuedeModificarASiMismoError as error:
+        raise ConflictoError(str(error)) from error
+    auditoria_service.registrar_auditoria(
+        db,
+        usuario_id=usuario.id,
+        accion="RESTABLECER_PASSWORD",
+        entidad="usuarios",
+        entidad_id=usuario_id,
+        ip=request.client.host if request.client else None,
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

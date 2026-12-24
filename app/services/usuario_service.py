@@ -4,16 +4,20 @@ Restricciones que el router solo traduce a HTTP:
 - username y email son únicos, sin distinguir mayúsculas
 - la contraseña debe cumplir la regla de fortaleza
 - no se puede desactivar ni degradar al último administrador activo
+- una cuenta con operaciones registradas no se elimina, se desactiva
 - desactivar o cambiar la contraseña revoca todas las sesiones del usuario
 """
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core import lockout
+from app.core.busqueda import CARACTER_ESCAPE, patron_contiene
 from app.core.errors import ConflictoError, ValidacionError
 from app.core.pagination import paginar_consulta
 from app.core.passwords import mensaje_de_fortaleza
 from app.core.security import hash_password, verify_password
+from app.models import Consumo, Pago, Reserva
 from app.models.usuario import RolUsuario, Usuario
 from app.schemas.usuario import UsuarioActualizar, UsuarioCrear
 from app.services import refresh_token_service
@@ -39,6 +43,16 @@ class NoSePuedeModificarASiMismoError(ValueError):
         super().__init__(f"No puedes {accion} tu propia cuenta desde esta pantalla")
 
 
+class UsuarioConActividadError(ConflictoError):
+    codigo = "USUARIO_CON_ACTIVIDAD"
+
+    def __init__(self) -> None:
+        super().__init__(
+            "El usuario ya registro operaciones y no se puede eliminar; "
+            "desactivalo para impedir su acceso"
+        )
+
+
 def listar_usuarios(
     db: Session,
     *,
@@ -57,12 +71,12 @@ def listar_usuarios(
     elif solo_activos:
         consulta = consulta.where(Usuario.activo.is_(True))
     if q and q.strip():
-        patron = f"%{q.strip()}%"
+        patron = patron_contiene(q)
         consulta = consulta.where(
             or_(
-                Usuario.username.ilike(patron),
-                Usuario.email.ilike(patron),
-                Usuario.nombre.ilike(patron),
+                Usuario.username.ilike(patron, escape=CARACTER_ESCAPE),
+                Usuario.email.ilike(patron, escape=CARACTER_ESCAPE),
+                Usuario.nombre.ilike(patron, escape=CARACTER_ESCAPE),
             )
         )
     total = db.scalar(select(func.count()).select_from(consulta.subquery())) or 0
@@ -159,6 +173,54 @@ def cambiar_password(
     usuario.password_hash = hash_password(password_nuevo)
     db.commit()
     refresh_token_service.revocar_todos_del_usuario(db, usuario.id)
+
+
+def restablecer_password(
+    db: Session,
+    usuario_id: int,
+    *,
+    password_nuevo: str,
+    usuario_actual: Usuario,
+) -> Usuario:
+    """Asigna una contraseña nueva a otra cuenta y cierra todas sus sesiones.
+
+    La propia contraseña se cambia con `cambiar_password`, que exige la actual.
+    """
+    usuario = obtener_usuario(db, usuario_id)
+    if usuario.id == usuario_actual.id:
+        raise NoSePuedeModificarASiMismoError("restablecer la contraseña de")
+    _exigir_password_valido(password_nuevo)
+    usuario.password_hash = hash_password(password_nuevo)
+    refresh_token_service.revocar_todos_del_usuario(db, usuario.id)
+    lockout.limpiar_intentos(usuario.username.casefold())
+    lockout.limpiar_intentos(usuario.email.casefold())
+    db.refresh(usuario)
+    return usuario
+
+
+def eliminar_usuario(
+    db: Session,
+    usuario_id: int,
+    *,
+    usuario_actual: Usuario,
+) -> None:
+    """Baja fisica de una cuenta creada por error.
+
+    Si la cuenta ya registro reservas, pagos o consumos no se puede borrar sin
+    perder la trazabilidad: en ese caso corresponde desactivarla.
+    """
+    usuario = obtener_usuario(db, usuario_id)
+    if usuario.id == usuario_actual.id:
+        raise NoSePuedeModificarASiMismoError("eliminar")
+    for columna in (
+        Reserva.creada_por,
+        Pago.registrado_por,
+        Consumo.registrado_por,
+    ):
+        if db.scalar(select(columna).where(columna == usuario_id).limit(1)):
+            raise UsuarioConActividadError
+    db.delete(usuario)
+    db.commit()
 
 
 def desactivar_usuario(

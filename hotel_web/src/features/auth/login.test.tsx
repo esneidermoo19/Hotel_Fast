@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { limpiarSesion } from "@/api/session";
+import { TemaProvider } from "@/components/layout/TemaProvider";
 
 import { AuthProvider } from "./AuthProvider";
 import { LoginPage } from "./LoginPage";
@@ -19,14 +20,16 @@ function respuestaJson(cuerpo: unknown, status = 200): Response {
 
 function renderLogin() {
   return render(
-    <MemoryRouter initialEntries={["/login"]}>
-      <AuthProvider>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/" element={<h1>Panel</h1>} />
-        </Routes>
-      </AuthProvider>
-    </MemoryRouter>,
+    <TemaProvider>
+      <MemoryRouter initialEntries={["/login"]}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/" element={<h1>Panel</h1>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    </TemaProvider>,
   );
 }
 
@@ -65,18 +68,18 @@ describe("flujo de login", () => {
       screen.getByLabelText("Usuario o correo"),
       "admin",
     );
-    await usuario.type(screen.getByLabelText("Contrasena"), "secreta123");
+    await usuario.type(screen.getByLabelText("Contraseña"), "secreta123");
 
     await usuario.click(
-      screen.getByRole("button", { name: "Mostrar contrasena" }),
+      screen.getByRole("button", { name: "Mostrar contraseña" }),
     );
-    expect(screen.getByLabelText("Contrasena")).toHaveAttribute(
+    expect(screen.getByLabelText("Contraseña")).toHaveAttribute(
       "type",
       "text",
     );
 
     await usuario.click(
-      screen.getByRole("button", { name: "Iniciar sesion" }),
+      screen.getByRole("button", { name: "Iniciar sesión" }),
     );
 
     expect(
@@ -111,13 +114,13 @@ describe("flujo de login", () => {
       screen.getByLabelText("Usuario o correo"),
       "admin@hotel.com",
     );
-    await usuario.type(screen.getByLabelText("Contrasena"), "mala");
+    await usuario.type(screen.getByLabelText("Contraseña"), "mala");
     await usuario.click(
-      screen.getByRole("button", { name: "Iniciar sesion" }),
+      screen.getByRole("button", { name: "Iniciar sesión" }),
     );
 
     expect(
-      await screen.findByText("Usuario o contrasena incorrectos."),
+      await screen.findByText("Usuario o contraseña incorrectos."),
     ).toBeInTheDocument();
     expect(localStorage.getItem("hotel_web.refreshToken")).toBeNull();
   });

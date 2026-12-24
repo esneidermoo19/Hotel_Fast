@@ -14,6 +14,7 @@ from app.schemas.reserva import (
     CheckOutRead,
     ExtenderReservaRequest,
     HabitacionResumen,
+    MovimientosRead,
     ReservaCreate,
     ReservaFiltros,
     ReservaRead,
@@ -68,6 +69,13 @@ def consultar_disponibilidad(
     tipo: Annotated[
         TipoHabitacion | None, Query(description="Filtra por tipo de habitacion")
     ] = None,
+    excluir_reserva_id: Annotated[
+        int | None,
+        Query(
+            alias="excluirReservaId",
+            description="Reserva que se esta editando y no debe contar como ocupada",
+        ),
+    ] = None,
 ) -> list[HabitacionResumen]:
     return reserva_service.consultar_disponibilidad(
         db,
@@ -75,7 +83,54 @@ def consultar_disponibilidad(
         salida=salida,
         huespedes=huespedes,
         tipo=tipo,
+        excluir_reserva_id=excluir_reserva_id,
     )
+
+
+@router.get(
+    "/calendario",
+    response_model=list[ReservaRead],
+    summary="Consultar calendario de reservas",
+    description=(
+        "Devuelve las reservas que ocupan alguna noche del rango [desde, hasta], "
+        "sin paginar y con un maximo de 62 dias. Excluye CANCELADA y NO_SHOW."
+    ),
+    responses={
+        200: {"description": "Reservas del rango"},
+        401: {"description": "Token de acceso invalido o ausente"},
+        403: {"description": "Rol sin permisos para consultar reservas"},
+        422: {"description": "Rango de fechas invalido o demasiado amplio"},
+    },
+)
+def consultar_calendario(
+    db: Annotated[Session, Depends(get_db)],
+    usuario: Annotated[Usuario, Depends(usuarios_autorizados)],
+    desde: Annotated[date, Query(description="Primer dia del calendario")],
+    hasta: Annotated[date, Query(description="Ultimo dia del calendario")],
+) -> list[ReservaRead]:
+    return reserva_service.reservas_del_calendario(db, desde, hasta)
+
+
+@router.get(
+    "/movimientos",
+    response_model=MovimientosRead,
+    summary="Consultar llegadas y salidas de hoy",
+    description=(
+        "Lista las llegadas y salidas pendientes de hoy en America/Bogota, "
+        "incluidas las atrasadas, con el saldo por cobrar de cada reserva."
+    ),
+    responses={
+        200: {"description": "Llegadas y salidas pendientes"},
+        401: {"description": "Token de acceso invalido o ausente"},
+        403: {"description": "Rol sin permisos para consultar reservas"},
+    },
+)
+def consultar_movimientos(
+    db: Annotated[Session, Depends(get_db)],
+    usuario: Annotated[Usuario, Depends(usuarios_autorizados)],
+    hoy: Annotated[date, Depends(obtener_hoy)],
+) -> MovimientosRead:
+    return reserva_service.movimientos_del_dia(db, hoy)
 
 
 @router.post(
@@ -161,6 +216,13 @@ def listar_reservas(
         date | None,
         Query(description="Fecha de entrada maxima incluida (America/Bogota)"),
     ] = None,
+    q: Annotated[
+        str | None,
+        Query(
+            max_length=120,
+            description="Texto en el codigo, el nombre o el documento del huesped",
+        ),
+    ] = None,
 ) -> Pagina[ReservaRead]:
     items, total = reserva_service.listar_reservas(
         db,
@@ -172,6 +234,7 @@ def listar_reservas(
             huesped_id=huesped_id,
             desde=desde,
             hasta=hasta,
+            q=q,
         ),
     )
     return Pagina[ReservaRead](

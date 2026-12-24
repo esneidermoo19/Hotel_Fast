@@ -476,7 +476,7 @@
             "description": "Habitacion no encontrada"
           },
           "409": {
-            "description": "El numero de habitacion ya existe"
+            "description": "El numero ya existe o se intenta liberar una habitacion con un huesped alojado"
           }
         }
       },
@@ -485,7 +485,7 @@
           "habitaciones"
         ],
         "summary": "Eliminar habitacion",
-        "description": "Elimina una habitacion sin reservas futuras.",
+        "description": "Elimina una habitacion que nunca ha tenido reservas.",
         "operationId": "eliminarHabitacion",
         "security": [
           {
@@ -520,7 +520,7 @@
             "description": "Habitacion no encontrada"
           },
           "409": {
-            "description": "La habitacion tiene reservas futuras"
+            "description": "La habitacion tiene reservas registradas"
           }
         }
       }
@@ -581,6 +581,9 @@
           },
           "404": {
             "description": "Habitacion no encontrada"
+          },
+          "409": {
+            "description": "La habitacion tiene un huesped alojado"
           }
         }
       }
@@ -1533,7 +1536,7 @@
             "description": "Usuario no encontrado"
           },
           "409": {
-            "description": "No puedes eliminar tu propia cuenta"
+            "description": "Es tu propia cuenta o ya registro operaciones"
           }
         }
       }
@@ -1640,6 +1643,62 @@
           },
           "409": {
             "description": "Los cambios entran en conflicto con las reglas de usuarios"
+          }
+        }
+      }
+    },
+    "/api/usuarios/{usuario_id}/restablecer-password": {
+      "post": {
+        "tags": [
+          "usuarios"
+        ],
+        "summary": "Restablecer contrasena de un usuario",
+        "description": "Asigna una contrasena nueva a otra cuenta y cierra todas sus sesiones. La propia contrasena se cambia en /api/auth/cambiar-password.",
+        "operationId": "restablecerPasswordUsuario",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "usuario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Usuario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestablecerPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Contrasena restablecida"
+          },
+          "422": {
+            "description": "La contrasena no cumple la regla de fortaleza"
+          },
+          "401": {
+            "description": "Token de acceso invalido o ausente"
+          },
+          "403": {
+            "description": "Se requiere el rol administrador"
+          },
+          "404": {
+            "description": "Usuario no encontrado"
+          },
+          "409": {
+            "description": "No puedes restablecer tu propia contrasena"
           }
         }
       }
@@ -1965,6 +2024,24 @@
               "title": "Tipo"
             },
             "description": "Filtra por tipo de habitacion"
+          },
+          {
+            "name": "excluirReservaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Reserva que se esta editando y no debe contar como ocupada",
+              "title": "Excluirreservaid"
+            },
+            "description": "Reserva que se esta editando y no debe contar como ocupada"
           }
         ],
         "responses": {
@@ -1995,6 +2072,108 @@
             "description": "La fecha de salida no es posterior a la de entrada"
           }
         }
+      }
+    },
+    "/api/reservas/calendario": {
+      "get": {
+        "tags": [
+          "reservas"
+        ],
+        "summary": "Consultar calendario de reservas",
+        "description": "Devuelve las reservas que ocupan alguna noche del rango [desde, hasta], sin paginar y con un maximo de 62 dias. Excluye CANCELADA y NO_SHOW.",
+        "operationId": "consultarCalendario",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "desde",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Primer dia del calendario",
+              "title": "Desde"
+            },
+            "description": "Primer dia del calendario"
+          },
+          {
+            "name": "hasta",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Ultimo dia del calendario",
+              "title": "Hasta"
+            },
+            "description": "Ultimo dia del calendario"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reservas del rango",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReservaRead"
+                  },
+                  "title": "Response Consultarcalendario"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Rango de fechas invalido o demasiado amplio"
+          },
+          "401": {
+            "description": "Token de acceso invalido o ausente"
+          },
+          "403": {
+            "description": "Rol sin permisos para consultar reservas"
+          }
+        }
+      }
+    },
+    "/api/reservas/movimientos": {
+      "get": {
+        "tags": [
+          "reservas"
+        ],
+        "summary": "Consultar llegadas y salidas de hoy",
+        "description": "Lista las llegadas y salidas pendientes de hoy en America/Bogota, incluidas las atrasadas, con el saldo por cobrar de cada reserva.",
+        "operationId": "consultarMovimientos",
+        "responses": {
+          "200": {
+            "description": "Llegadas y salidas pendientes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MovimientosRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Solicitud invalida por datos o parametros incorrectos"
+          },
+          "401": {
+            "description": "Token de acceso invalido o ausente"
+          },
+          "403": {
+            "description": "Rol sin permisos para consultar reservas"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/reservas": {
@@ -2152,6 +2331,25 @@
               "title": "Hasta"
             },
             "description": "Fecha de entrada maxima incluida (America/Bogota)"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Texto en el codigo, el nombre o el documento del huesped",
+              "title": "Q"
+            },
+            "description": "Texto en el codigo, el nombre o el documento del huesped"
           },
           {
             "name": "pagina",
@@ -3834,6 +4032,7 @@
         "properties": {
           "archivo": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "Archivo",
             "description": "Archivo de imagen a subir"
@@ -4085,8 +4284,7 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)"
+                "type": "string"
               }
             ],
             "title": "Preciounitario"
@@ -4610,8 +4808,7 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,8}|(?=[\\d.]{1,11}0*$)\\d{0,8}\\.\\d{0,2}0*$)"
+                "type": "string"
               }
             ],
             "title": "Preciopornoche"
@@ -4846,8 +5043,7 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,8}|(?=[\\d.]{1,11}0*$)\\d{0,8}\\.\\d{0,2}0*$)"
+                "type": "string"
               }
             ],
             "title": "Preciopornoche"
@@ -5527,6 +5723,39 @@
         ],
         "title": "MetodoPago"
       },
+      "MovimientosRead": {
+        "properties": {
+          "fecha": {
+            "type": "string",
+            "format": "date",
+            "title": "Fecha"
+          },
+          "llegadas": {
+            "items": {
+              "$ref": "#/components/schemas/ReservaConSaldo"
+            },
+            "type": "array",
+            "title": "Llegadas",
+            "description": "PENDIENTE o CONFIRMADA con entrada hasta la fecha y vigentes"
+          },
+          "salidas": {
+            "items": {
+              "$ref": "#/components/schemas/ReservaConSaldo"
+            },
+            "type": "array",
+            "title": "Salidas",
+            "description": "Alojados cuya salida es en la fecha o ya vencio"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fecha",
+          "llegadas",
+          "salidas"
+        ],
+        "title": "MovimientosRead",
+        "description": "Trabajo pendiente de recepcion para un dia."
+      },
       "OcupacionPorTipo": {
         "properties": {
           "tipo": {
@@ -5821,8 +6050,7 @@
                 "exclusiveMinimum": 0.0
               },
               {
-                "type": "string",
-                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,10}|(?=[\\d.]{1,13}0*$)\\d{0,10}\\.\\d{0,2}0*$)"
+                "type": "string"
               }
             ],
             "title": "Monto"
@@ -6105,6 +6333,137 @@
           "porTipo"
         ],
         "title": "ReporteOcupacionRead"
+      },
+      "ReservaConSaldo": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "codigo": {
+            "type": "string",
+            "title": "Codigo"
+          },
+          "huesped": {
+            "$ref": "#/components/schemas/HuespedResumen"
+          },
+          "habitacion": {
+            "$ref": "#/components/schemas/HabitacionResumen"
+          },
+          "fechaEntrada": {
+            "type": "string",
+            "format": "date",
+            "title": "Fechaentrada"
+          },
+          "fechaSalida": {
+            "type": "string",
+            "format": "date",
+            "title": "Fechasalida"
+          },
+          "numeroHuespedes": {
+            "type": "integer",
+            "title": "Numerohuespedes"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoReserva"
+          },
+          "precioNocheAplicado": {
+            "type": "number",
+            "title": "Precionocheaplicado"
+          },
+          "totalEstimado": {
+            "type": "number",
+            "title": "Totalestimado"
+          },
+          "observaciones": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observaciones"
+          },
+          "motivoCancelacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivocancelacion"
+          },
+          "checkInReal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkinreal"
+          },
+          "checkOutReal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkoutreal"
+          },
+          "creadaPor": {
+            "type": "integer",
+            "title": "Creadapor"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          },
+          "saldoPendiente": {
+            "type": "number",
+            "title": "Saldopendiente",
+            "description": "Total de la cuenta menos lo ya pagado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "codigo",
+          "huesped",
+          "habitacion",
+          "fechaEntrada",
+          "fechaSalida",
+          "numeroHuespedes",
+          "estado",
+          "precioNocheAplicado",
+          "totalEstimado",
+          "observaciones",
+          "motivoCancelacion",
+          "checkInReal",
+          "checkOutReal",
+          "creadaPor",
+          "createdAt",
+          "updatedAt",
+          "saldoPendiente"
+        ],
+        "title": "ReservaConSaldo",
+        "description": "Reserva con lo que falta por cobrar en su cuenta."
       },
       "ReservaCreate": {
         "properties": {
@@ -6396,6 +6755,19 @@
         },
         "type": "object",
         "title": "ReservaUpdate"
+      },
+      "RestablecerPasswordRequest": {
+        "properties": {
+          "passwordNuevo": {
+            "type": "string",
+            "title": "Passwordnuevo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "passwordNuevo"
+        ],
+        "title": "RestablecerPasswordRequest"
       },
       "RolUsuario": {
         "type": "string",

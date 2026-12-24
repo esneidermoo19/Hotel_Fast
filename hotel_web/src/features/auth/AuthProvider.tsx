@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -25,10 +26,29 @@ import type { UsuarioSesion } from "@/api/tipos";
 
 import { AuthContext } from "./auth-context";
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({
+  children,
+  alCerrarSesion,
+}: {
+  children: ReactNode;
+  /** Para vaciar datos en cache: en un equipo compartido entra otra persona. */
+  alCerrarSesion?: () => void;
+}) {
   const navigate = useNavigate();
+  const alCerrarSesionRef = useRef(alCerrarSesion);
+  useEffect(() => {
+    alCerrarSesionRef.current = alCerrarSesion;
+  });
   const [usuario, setUsuario] = useState<UsuarioSesion | null>(null);
   const [cargando, setCargando] = useState(true);
+  const [sinConexion, setSinConexion] = useState(false);
+  const [intento, setIntento] = useState(0);
+
+  const reintentarSesion = useCallback(() => {
+    setSinConexion(false);
+    setCargando(true);
+    setIntento((valor) => valor + 1);
+  }, []);
 
   useEffect(() => {
     let activo = true;
@@ -44,6 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const renovado = await renovarSesion();
       if (!renovado) {
         if (activo) {
+          // Si el refresh token sigue ahi, fallo la conexion y no la sesion.
+          setSinConexion(obtenerRefreshToken() !== null);
           setCargando(false);
         }
         return;
@@ -55,7 +77,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUsuario(perfil);
         }
       } catch {
-        limpiarSesion();
+        if (activo) {
+          setSinConexion(obtenerRefreshToken() !== null);
+        }
       } finally {
         if (activo) {
           setCargando(false);
@@ -68,20 +92,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       activo = false;
     };
-  }, []);
+  }, [intento]);
+
+  const salir = useCallback(() => {
+    limpiarSesion();
+    setUsuario(null);
+    alCerrarSesionRef.current?.();
+    navigate("/login", { replace: true });
+  }, [navigate]);
 
   useEffect(() => {
-    establecerManejadorExpiracion(() => {
-      setUsuario(null);
-      navigate("/login", { replace: true });
-    });
+    establecerManejadorExpiracion(salir);
 
     return () => establecerManejadorExpiracion(null);
-  }, [navigate]);
+  }, [salir]);
 
   const login = useCallback(async (credenciales: Credenciales) => {
     const respuesta = await iniciarSesion(credenciales);
     guardarTokens(respuesta.token, respuesta.refreshToken);
+    setSinConexion(false);
     setUsuario({
       id: respuesta.id,
       username: respuesta.username,
@@ -97,34 +126,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (actual) {
         await cerrarSesion(actual);
       }
+    } catch {
+      // Salir debe funcionar aunque el servidor no responda.
     } finally {
-      limpiarSesion();
-      setUsuario(null);
-      navigate("/login", { replace: true });
+      salir();
     }
-  }, [navigate]);
+  }, [salir]);
 
   const cambiarPassword = useCallback(
     async (actual: string, nueva: string) => {
       const respuesta = await cambiarContrasena(actual, nueva);
-      limpiarSesion();
-      setUsuario(null);
-      navigate("/login", { replace: true });
+      salir();
       return respuesta.mensaje;
     },
-    [navigate],
+    [salir],
   );
 
   const valor = useMemo(
     () => ({
       usuario,
       cargando,
+      sinConexion,
+      reintentarSesion,
       autenticado: usuario !== null,
       login,
       logout,
       cambiarPassword,
     }),
-    [usuario, cargando, login, logout, cambiarPassword],
+    [
+      usuario,
+      cargando,
+      sinConexion,
+      reintentarSesion,
+      login,
+      logout,
+      cambiarPassword,
+    ],
   );
 
   return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;

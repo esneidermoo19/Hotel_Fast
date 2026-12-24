@@ -163,7 +163,7 @@ export interface paths {
         post?: never;
         /**
          * Eliminar habitacion
-         * @description Elimina una habitacion sin reservas futuras.
+         * @description Elimina una habitacion que nunca ha tenido reservas.
          */
         delete: operations["eliminarHabitacion"];
         options?: never;
@@ -435,6 +435,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/usuarios/{usuario_id}/restablecer-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restablecer contrasena de un usuario
+         * @description Asigna una contrasena nueva a otra cuenta y cierra todas sus sesiones. La propia contrasena se cambia en /api/auth/cambiar-password.
+         */
+        post: operations["restablecerPasswordUsuario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalogos": {
         parameters: {
             query?: never;
@@ -507,6 +527,46 @@ export interface paths {
          * @description Lista las habitaciones activas que estan libres en el rango [entrada, salida). Una salida el mismo dia que otra entrada no se considera solapamiento. Las reservas CANCELADA y NO_SHOW no bloquean.
          */
         get: operations["consultarDisponibilidad"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservas/calendario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar calendario de reservas
+         * @description Devuelve las reservas que ocupan alguna noche del rango [desde, hasta], sin paginar y con un maximo de 62 dias. Excluye CANCELADA y NO_SHOW.
+         */
+        get: operations["consultarCalendario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reservas/movimientos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar llegadas y salidas de hoy
+         * @description Lista las llegadas y salidas pendientes de hoy en America/Bogota, incluidas las atrasadas, con el saldo por cobrar de cada reserva.
+         */
+        get: operations["consultarMovimientos"];
         put?: never;
         post?: never;
         delete?: never;
@@ -791,6 +851,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/horarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Listar horarios del personal
+         * @description Lista paginada de horarios de empleados, con filtros opcionales por empleado, fecha exacta o rango de fechas.
+         */
+        get: operations["listarHorarios"];
+        put?: never;
+        /**
+         * Crear horario
+         * @description Registra un turno para un empleado. Valida que la hora de fin sea posterior a la de inicio y que no se solape con otro turno del mismo empleado en la misma fecha. Solo ADMIN.
+         */
+        post: operations["crearHorario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/horarios/{horario_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obtener horario
+         * @description Obtiene un horario por su identificador.
+         */
+        get: operations["obtenerHorario"];
+        /**
+         * Actualizar horario
+         * @description Actualiza un turno existente aplicando las mismas validaciones de horario y solape. Solo ADMIN.
+         */
+        put: operations["actualizarHorario"];
+        post?: never;
+        /**
+         * Eliminar horario
+         * @description Elimina un turno del personal. Solo ADMIN.
+         */
+        delete: operations["eliminarHorario"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reportes/ingresos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reporte de ingresos por rango
+         * @description Resume los ingresos del rango [desde, hasta] en America/Bogota: total neto (pagos vigentes menos reembolsos), total reembolsado y desglose por metodo de pago y por dia. Solo ADMIN.
+         */
+        get: operations["obtenerReporteIngresos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reportes/ocupacion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reporte de ocupacion por rango
+         * @description Resume la ocupacion del rango [desde, hasta]: check-ins y check-outs realizados, noches de estancia en el rango y desglose por tipo de habitacion. Solo ADMIN.
+         */
+        get: operations["obtenerReporteOcupacion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reportes/consumos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reporte de consumos por rango
+         * @description Resume los consumos vigentes registrados en el rango [desde, hasta]: total y desglose por descripcion. Solo ADMIN.
+         */
+        get: operations["obtenerReporteConsumos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard": {
         parameters: {
             query?: never;
@@ -803,6 +975,26 @@ export interface paths {
          * @description Devuelve los indicadores del dia para operar el hotel: reservas activas, reservas pendientes de check-in, huespedes alojados, check-outs del dia, habitaciones disponibles, ocupadas y en mantenimiento, y cuentas con saldo pendiente. Usa los estados y las cuentas que ya existen, sin tablas nuevas.
          */
         get: operations["obtenerResumenDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consultar informacion del servicio
+         * @description Devuelve el nombre, la version y las rutas utiles para consumir la API.
+         */
+        get: operations["infoServicio"];
         put?: never;
         post?: never;
         delete?: never;
@@ -863,6 +1055,7 @@ export interface components {
         Body_subirImagenHabitacion: {
             /**
              * Archivo
+             * Format: binary
              * @description Archivo de imagen a subir
              */
             archivo: string;
@@ -965,6 +1158,15 @@ export interface components {
             cantidad: number;
             /** Preciounitario */
             precioUnitario: number | string;
+        };
+        /** ConsumoPorDescripcion */
+        ConsumoPorDescripcion: {
+            /** Descripcion */
+            descripcion: string;
+            /** Cantidad */
+            cantidad: number;
+            /** Total */
+            total: number;
         };
         /** ConsumoRead */
         ConsumoRead: {
@@ -1287,6 +1489,87 @@ export interface components {
             /** Descripcion */
             descripcion?: string | null;
         };
+        /** HorarioCreate */
+        HorarioCreate: {
+            /** Usuarioid */
+            usuarioId: number;
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+            /**
+             * Horainicio
+             * Format: time
+             */
+            horaInicio: string;
+            /**
+             * Horafin
+             * Format: time
+             */
+            horaFin: string;
+            tipoTurno: components["schemas"]["TipoTurno"];
+            /** Notas */
+            notas?: string | null;
+        };
+        /** HorarioRead */
+        HorarioRead: {
+            /** Usuarioid */
+            usuarioId: number;
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+            /**
+             * Horainicio
+             * Format: time
+             */
+            horaInicio: string;
+            /**
+             * Horafin
+             * Format: time
+             */
+            horaFin: string;
+            tipoTurno: components["schemas"]["TipoTurno"];
+            /** Notas */
+            notas?: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
+        /** HorarioUpdate */
+        HorarioUpdate: {
+            /** Usuarioid */
+            usuarioId: number;
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+            /**
+             * Horainicio
+             * Format: time
+             */
+            horaInicio: string;
+            /**
+             * Horafin
+             * Format: time
+             */
+            horaFin: string;
+            tipoTurno: components["schemas"]["TipoTurno"];
+            /** Notas */
+            notas?: string | null;
+        };
         /** HuespedCreate */
         HuespedCreate: {
             tipoDocumento: components["schemas"]["TipoDocumento"];
@@ -1377,6 +1660,22 @@ export interface components {
             /** Observaciones */
             observaciones?: string | null;
         };
+        /** IngresoPorDia */
+        IngresoPorDia: {
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+            /** Total */
+            total: number;
+        };
+        /** IngresoPorMetodo */
+        IngresoPorMetodo: {
+            metodo: components["schemas"]["MetodoPago"];
+            /** Total */
+            total: number;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Username */
@@ -1417,6 +1716,35 @@ export interface components {
          * @enum {string}
          */
         MetodoPago: "EFECTIVO" | "TARJETA" | "TRANSFERENCIA" | "OTRO";
+        /**
+         * MovimientosRead
+         * @description Trabajo pendiente de recepcion para un dia.
+         */
+        MovimientosRead: {
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+            /**
+             * Llegadas
+             * @description PENDIENTE o CONFIRMADA con entrada hasta la fecha y vigentes
+             */
+            llegadas: components["schemas"]["ReservaConSaldo"][];
+            /**
+             * Salidas
+             * @description Alojados cuya salida es en la fecha o ya vencio
+             */
+            salidas: components["schemas"]["ReservaConSaldo"][];
+        };
+        /** OcupacionPorTipo */
+        OcupacionPorTipo: {
+            tipo: components["schemas"]["TipoHabitacion"];
+            /** Reservas */
+            reservas: number;
+            /** Noches */
+            noches: number;
+        };
         /** Pagina[AuditoriaRead] */
         Pagina_AuditoriaRead_: {
             /** Items */
@@ -1432,6 +1760,17 @@ export interface components {
         Pagina_ConsumoRead_: {
             /** Items */
             items: components["schemas"]["ConsumoRead"][];
+            /** Total */
+            total: number;
+            /** Pagina */
+            pagina: number;
+            /** Tamano */
+            tamano: number;
+        };
+        /** Pagina[HorarioRead] */
+        Pagina_HorarioRead_: {
+            /** Items */
+            items: components["schemas"]["HorarioRead"][];
             /** Total */
             total: number;
             /** Pagina */
@@ -1553,6 +1892,119 @@ export interface components {
             /** Refreshtoken */
             refreshToken: string;
         };
+        /** ReporteConsumosRead */
+        ReporteConsumosRead: {
+            /**
+             * Desde
+             * Format: date
+             */
+            desde: string;
+            /**
+             * Hasta
+             * Format: date
+             */
+            hasta: string;
+            /** Total */
+            total: number;
+            /** Pordescripcion */
+            porDescripcion: components["schemas"]["ConsumoPorDescripcion"][];
+        };
+        /** ReporteIngresosRead */
+        ReporteIngresosRead: {
+            /**
+             * Desde
+             * Format: date
+             */
+            desde: string;
+            /**
+             * Hasta
+             * Format: date
+             */
+            hasta: string;
+            /** Totalneto */
+            totalNeto: number;
+            /** Totalreembolsos */
+            totalReembolsos: number;
+            /** Pormetodo */
+            porMetodo: components["schemas"]["IngresoPorMetodo"][];
+            /** Pordia */
+            porDia: components["schemas"]["IngresoPorDia"][];
+        };
+        /** ReporteOcupacionRead */
+        ReporteOcupacionRead: {
+            /**
+             * Desde
+             * Format: date
+             */
+            desde: string;
+            /**
+             * Hasta
+             * Format: date
+             */
+            hasta: string;
+            /** Checkins */
+            checkIns: number;
+            /** Checkouts */
+            checkOuts: number;
+            /** Nochesestancia */
+            nochesEstancia: number;
+            /** Portipo */
+            porTipo: components["schemas"]["OcupacionPorTipo"][];
+        };
+        /**
+         * ReservaConSaldo
+         * @description Reserva con lo que falta por cobrar en su cuenta.
+         */
+        ReservaConSaldo: {
+            /** Id */
+            id: number;
+            /** Codigo */
+            codigo: string;
+            huesped: components["schemas"]["HuespedResumen"];
+            habitacion: components["schemas"]["HabitacionResumen"];
+            /**
+             * Fechaentrada
+             * Format: date
+             */
+            fechaEntrada: string;
+            /**
+             * Fechasalida
+             * Format: date
+             */
+            fechaSalida: string;
+            /** Numerohuespedes */
+            numeroHuespedes: number;
+            estado: components["schemas"]["EstadoReserva"];
+            /** Precionocheaplicado */
+            precioNocheAplicado: number;
+            /** Totalestimado */
+            totalEstimado: number;
+            /** Observaciones */
+            observaciones: string | null;
+            /** Motivocancelacion */
+            motivoCancelacion: string | null;
+            /** Checkinreal */
+            checkInReal: string | null;
+            /** Checkoutreal */
+            checkOutReal: string | null;
+            /** Creadapor */
+            creadaPor: number;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /**
+             * Saldopendiente
+             * @description Total de la cuenta menos lo ya pagado
+             */
+            saldoPendiente: number;
+        };
         /** ReservaCreate */
         ReservaCreate: {
             /** Huespedid */
@@ -1655,6 +2107,11 @@ export interface components {
             /** Observaciones */
             observaciones?: string | null;
         };
+        /** RestablecerPasswordRequest */
+        RestablecerPasswordRequest: {
+            /** Passwordnuevo */
+            passwordNuevo: string;
+        };
         /**
          * RolUsuario
          * @enum {string}
@@ -1704,6 +2161,11 @@ export interface components {
          * @enum {string}
          */
         TipoPago: "ABONO" | "PAGO_FINAL" | "REEMBOLSO";
+        /**
+         * TipoTurno
+         * @enum {string}
+         */
+        TipoTurno: "MANANA" | "TARDE" | "NOCHE" | "PERSONALIZADO";
         /** TokenPair */
         TokenPair: {
             /** Token */
@@ -2201,7 +2663,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description El numero de habitacion ya existe */
+            /** @description El numero ya existe o se intenta liberar una habitacion con un huesped alojado */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2256,7 +2718,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description La habitacion tiene reservas futuras */
+            /** @description La habitacion tiene reservas registradas */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2312,6 +2774,13 @@ export interface operations {
             };
             /** @description Habitacion no encontrada */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La habitacion tiene un huesped alojado */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3116,7 +3585,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No puedes eliminar tu propia cuenta */
+            /** @description Es tu propia cuenta o ya registro operaciones */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3238,6 +3707,65 @@ export interface operations {
                 content?: never;
             };
             /** @description Solicitud invalida por datos o parametros incorrectos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    restablecerPasswordUsuario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                usuario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestablecerPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Contrasena restablecida */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Token de acceso invalido o ausente */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Se requiere el rol administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Usuario no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No puedes restablecer tu propia contrasena */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description La contrasena no cumple la regla de fortaleza */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -3389,6 +3917,8 @@ export interface operations {
                 huespedes?: number;
                 /** @description Filtra por tipo de habitacion */
                 tipo?: components["schemas"]["TipoHabitacion"] | null;
+                /** @description Reserva que se esta editando y no debe contar como ocupada */
+                excluirReservaId?: number | null;
             };
             header?: never;
             path?: never;
@@ -3435,6 +3965,93 @@ export interface operations {
             };
         };
     };
+    consultarCalendario: {
+        parameters: {
+            query: {
+                /** @description Primer dia del calendario */
+                desde: string;
+                /** @description Ultimo dia del calendario */
+                hasta: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reservas del rango */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservaRead"][];
+                };
+            };
+            /** @description Token de acceso invalido o ausente */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol sin permisos para consultar reservas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rango de fechas invalido o demasiado amplio */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    consultarMovimientos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Llegadas y salidas pendientes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovimientosRead"];
+                };
+            };
+            /** @description Token de acceso invalido o ausente */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol sin permisos para consultar reservas */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Solicitud invalida por datos o parametros incorrectos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listarReservas: {
         parameters: {
             query?: {
@@ -3448,6 +4065,8 @@ export interface operations {
                 desde?: string | null;
                 /** @description Fecha de entrada maxima incluida (America/Bogota) */
                 hasta?: string | null;
+                /** @description Texto en el codigo, el nombre o el documento del huesped */
+                q?: string | null;
                 /** @description Numero de pagina */
                 pagina?: number;
                 /** @description Registros por pagina */
@@ -4419,6 +5038,412 @@ export interface operations {
             };
         };
     };
+    listarHorarios: {
+        parameters: {
+            query?: {
+                usuarioId?: number | null;
+                fecha?: string | null;
+                desde?: string | null;
+                hasta?: string | null;
+                /** @description Numero de pagina */
+                pagina?: number;
+                /** @description Registros por pagina */
+                tamano?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pagina de horarios */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pagina_HorarioRead_"];
+                };
+            };
+            /** @description Token de acceso invalido o ausente */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol sin permisos para consultar horarios */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Solicitud invalida por datos o parametros incorrectos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    crearHorario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HorarioCreate"];
+            };
+        };
+        responses: {
+            /** @description Horario creado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HorarioRead"];
+                };
+            };
+            /** @description Token de acceso invalido o ausente */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Se requiere el rol administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Empleado no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El turno se solapa con otro existente */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Datos de horario invalidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    obtenerHorario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                horario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Horario encontrado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HorarioRead"];
+                };
+            };
+            /** @description Token de acceso invalido o ausente */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rol sin permisos para consultar horarios */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Horario no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Solicitud invalida por datos o parametros incorrectos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    actualizarHorario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                horario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HorarioUpdate"];
+            };
+        };
+        responses: {
+            /** @description Horario actualizado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HorarioRead"];
+                };
+            };
+            /** @description Token de acceso invalido o ausente */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Se requiere el rol administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Horario o empleado no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description El turno se solapa con otro existente */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Datos de horario invalidos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    eliminarHorario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                horario_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Horario eliminado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Token de acceso invalido o ausente */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Se requiere el rol administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Horario no encontrado */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Solicitud invalida por datos o parametros incorrectos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    obtenerReporteIngresos: {
+        parameters: {
+            query: {
+                /** @description Fecha inicial del rango */
+                desde: string;
+                /** @description Fecha final del rango */
+                hasta: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reporte de ingresos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReporteIngresosRead"];
+                };
+            };
+            /** @description Token de acceso invalido o ausente */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Se requiere el rol administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rango invalido o datos incorrectos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    obtenerReporteOcupacion: {
+        parameters: {
+            query: {
+                /** @description Fecha inicial del rango */
+                desde: string;
+                /** @description Fecha final del rango */
+                hasta: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reporte de ocupacion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReporteOcupacionRead"];
+                };
+            };
+            /** @description Token de acceso invalido o ausente */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Se requiere el rol administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rango invalido o datos incorrectos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    obtenerReporteConsumos: {
+        parameters: {
+            query: {
+                /** @description Fecha inicial del rango */
+                desde: string;
+                /** @description Fecha final del rango */
+                hasta: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reporte de consumos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReporteConsumosRead"];
+                };
+            };
+            /** @description Token de acceso invalido o ausente */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Se requiere el rol administrador */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rango invalido o datos incorrectos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     obtenerResumenDashboard: {
         parameters: {
             query?: never;
@@ -4450,6 +5475,33 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Solicitud invalida por datos o parametros incorrectos */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    infoServicio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Informacion del servicio */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
             };
             /** @description Solicitud invalida por datos o parametros incorrectos */
             422: {

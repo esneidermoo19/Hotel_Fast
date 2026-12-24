@@ -2,85 +2,143 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Archivo";
+  src: url("./assets/fonts/archivo-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
 @layer base {
+  /* Neutros; el color queda solo para los estados. Contraste en AGENTS.md. */
   :root {
-    --background: 40 33% 96%;
-    --foreground: 222 47% 11%;
-    --card: 40 40% 98%;
-    --card-foreground: 222 47% 11%;
-    --primary: 38 62% 30%;
-    --primary-foreground: 40 50% 98%;
-    --secondary: 40 25% 90%;
-    --secondary-foreground: 222 47% 15%;
-    --muted: 40 20% 92%;
-    --muted-foreground: 215 16% 38%;
-    --accent: 38 55% 88%;
-    --accent-foreground: 38 62% 22%;
-    --destructive: 0 72% 42%;
+    color-scheme: light;
+    --background: 0 0% 100%;
+    --foreground: 0 0% 7%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 7%;
+    --primary: 0 0% 7%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 93%;
+    --secondary-foreground: 0 0% 9%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 38%;
+    --accent: 0 0% 94%;
+    --accent-foreground: 0 0% 7%;
+    --destructive: 4 74% 43%;
     --destructive-foreground: 0 0% 100%;
-    --border: 40 15% 84%;
-    --input: 40 15% 80%;
-    --ring: 38 62% 38%;
-    --radius: 0.75rem;
+    --border: 0 0% 87%;
+    --input: 0 0% 55%;
+    --ring: 0 0% 7%;
+
+    --tablero: 0 0% 97%;
+    --tablero-foreground: 0 0% 7%;
+    --tablero-muted: 0 0% 36%;
+    --tablero-hueco: 0 0% 100%;
+    --tablero-ocupado: 0 0% 89%;
+
+    --disponible: 152 70% 26%;
+    --ocupada: 0 0% 7%;
+    --pendiente: 32 95% 32%;
+    --confirmada: 217 75% 43%;
+    --inactiva: 0 0% 42%;
   }
 
+  /* Fondo negro; tarjetas en gris y blancos suavizados para no cansar la vista. */
   .dark {
-    --background: 222 47% 8%;
-    --foreground: 40 33% 94%;
-    --card: 222 40% 11%;
-    --card-foreground: 40 33% 94%;
-    --primary: 39 55% 62%;
-    --primary-foreground: 222 47% 8%;
-    --secondary: 222 30% 16%;
-    --secondary-foreground: 40 33% 94%;
-    --muted: 222 28% 15%;
-    --muted-foreground: 217 14% 70%;
-    --accent: 222 30% 18%;
-    --accent-foreground: 39 55% 72%;
-    --destructive: 0 62% 52%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 222 24% 20%;
-    --input: 222 24% 24%;
-    --ring: 39 55% 62%;
+    color-scheme: dark;
+    --background: 0 0% 5%;
+    --foreground: 220 8% 87%;
+    --card: 220 4% 12%;
+    --card-foreground: 220 8% 87%;
+    --primary: 220 9% 84%;
+    --primary-foreground: 220 8% 13%;
+    --secondary: 220 4% 20%;
+    --secondary-foreground: 220 8% 87%;
+    --muted: 220 4% 16%;
+    --muted-foreground: 220 6% 68%;
+    --accent: 220 4% 19%;
+    --accent-foreground: 220 8% 90%;
+    --destructive: 4 72% 72%;
+    --destructive-foreground: 220 8% 13%;
+    --border: 220 4% 21%;
+    --input: 220 4% 46%;
+    --ring: 220 9% 80%;
+
+    --tablero: 0 0% 3%;
+    --tablero-foreground: 220 8% 85%;
+    --tablero-muted: 220 6% 66%;
+    --tablero-hueco: 220 4% 12%;
+    --tablero-ocupado: 220 4% 22%;
+
+    --disponible: 150 38% 61%;
+    --ocupada: 220 9% 80%;
+    --pendiente: 38 66% 65%;
+    --confirmada: 214 62% 73%;
+    --inactiva: 220 5% 65%;
   }
 
   * {
     @apply border-border;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
   body {
-    @apply min-h-screen bg-background text-foreground antialiased;
-    font-family:
-      "Segoe UI",
-      system-ui,
-      -apple-system,
-      "Helvetica Neue",
-      Arial,
-      sans-serif;
+    @apply min-h-screen bg-background font-sans text-[0.9375rem] leading-normal text-foreground antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
   ::selection {
     @apply bg-primary/20 text-foreground;
   }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-ring;
+  }
+
+  dialog::backdrop {
+    background: hsl(0 0% 0% / 0.6);
+  }
+
+  /* El fondo no debe desplazarse mientras hay un dialogo modal abierto. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
-@layer components {
-  .fondo-login {
-    background-image:
-      radial-gradient(
-        circle at 15% 20%,
-        hsl(var(--primary) / 0.16),
-        transparent 42%
-      ),
-      radial-gradient(
-        circle at 85% 80%,
-        hsl(var(--primary) / 0.12),
-        transparent 38%
-      ),
-      linear-gradient(
-        140deg,
-        hsl(var(--background)),
-        hsl(var(--secondary))
-      );
+@layer utilities {
+  /* Rayado de "fuera de servicio": distingue mantenimiento sin depender del color. */
+  .rayado {
+    background-image: repeating-linear-gradient(
+      135deg,
+      hsl(var(--inactiva) / 0.16) 0 5px,
+      transparent 5px 11px
+    );
+  }
+
+  .sin-barra {
+    scrollbar-width: none;
+  }
+  .sin-barra::-webkit-scrollbar {
+    display: none;
   }
 }

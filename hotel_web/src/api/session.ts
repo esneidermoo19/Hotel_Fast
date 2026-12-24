@@ -23,10 +23,10 @@ export function obtenerAccessToken(): string | null {
 }
 
 export function obtenerRefreshToken(): string | null {
-  if (refreshToken === null) {
-    refreshToken = leerRefreshGuardado();
-  }
-  return refreshToken;
+  // El refresh token rota y lo comparten todas las pestanas: el valor vigente es
+  // el guardado. Usar una copia en memoria ya rotada por otra pestana haria que
+  // el backend cerrara la sesion completa por reutilizacion.
+  return leerRefreshGuardado() ?? refreshToken;
 }
 
 export function guardarTokens(token: string, nuevoRefreshToken: string): void {
@@ -88,8 +88,11 @@ async function ejecutarRefresco(): Promise<boolean> {
       signal: controlador.signal,
     });
 
-    if (!respuesta.ok) {
+    if (respuesta.status === 401 || respuesta.status === 422) {
       limpiarSesion();
+      return false;
+    }
+    if (!respuesta.ok) {
       return false;
     }
 
@@ -97,19 +100,33 @@ async function ejecutarRefresco(): Promise<boolean> {
     guardarTokens(datos.token, datos.refreshToken);
     return true;
   } catch {
-    limpiarSesion();
     return false;
   } finally {
     clearTimeout(temporizador);
   }
 }
 
+/** Evita que dos pestanas roten el mismo refresh token a la vez. */
+async function conBloqueoEntrePestanas(
+  tarea: () => Promise<boolean>,
+): Promise<boolean> {
+  if (typeof navigator !== "undefined" && navigator.locks) {
+    return await navigator.locks.request("hotel_web.refresh", tarea);
+  }
+  return tarea();
+}
+
+/**
+ * Renueva la sesion. Devuelve false tanto si el servidor la rechazo como si no
+ * hubo respuesta; en el segundo caso el refresh token se conserva, asi que
+ * `obtenerRefreshToken()` permite distinguirlos.
+ */
 export function renovarSesion(): Promise<boolean> {
   if (refrescoEnCurso) {
     return refrescoEnCurso;
   }
 
-  refrescoEnCurso = ejecutarRefresco().finally(() => {
+  refrescoEnCurso = conBloqueoEntrePestanas(ejecutarRefresco).finally(() => {
     refrescoEnCurso = null;
   });
 

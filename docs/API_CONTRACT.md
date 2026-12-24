@@ -113,8 +113,9 @@ Implementacion real (`app/routers/auth.py`, `app/core/security.py`,
   No revoca el access token (sigue valido hasta expirar; es lo normal en JWT).
 - **Cambiar contrasena**: revoca **todas** las sesiones del usuario.
 - **Usuario desactivado**: no puede iniciar sesion y sus sesiones se revocan.
-- **Rate limit**: login y refresh limitados a `LOGIN_RATE_LIMIT_PER_MINUTE`
-  (default 5/min por IP). Al exceder: 429 `DEMASIADAS_SOLICITUDES`.
+- **Rate limit** por IP: login `LOGIN_RATE_LIMIT_PER_MINUTE` (default 5/min) y
+  refresh `REFRESH_RATE_LIMIT_PER_MINUTE` (default 60/min). Al exceder: 429
+  `DEMASIADAS_SOLICITUDES`. Un 429 en el refresh no invalida la sesion.
 
 ### Endpoints de autenticacion
 
@@ -135,7 +136,7 @@ Implementacion real (`app/routers/auth.py`, `app/core/security.py`,
 Errores: login `401 NO_AUTORIZADO`; refresh/logout `401 REFRESH_TOKEN_INVALIDO`;
 cambiar-password `401 TOKEN_INVALIDO` / `422 VALIDACION`; ambos de login/refresh `429`.
 
-Reglas de contrasena (crear usuario y cambiar-password): minimo 8 y maximo 128
+Reglas de contrasena (crear usuario y cambiar-password): minimo 12 y maximo 128
 caracteres, al menos una letra y al menos un numero.
 
 ---
@@ -185,12 +186,12 @@ Unicos roles existentes (`RolUsuario`): `ADMIN` y `RECEPCION`.
 | GET | `/api/habitaciones/{habitacionId}` | Bearer | 404 si no existe |
 | POST | `/api/habitaciones` | ADMIN | 201. 409 si el `numero` ya existe |
 | PUT | `/api/habitaciones/{habitacionId}` | ADMIN | Reemplazo con `HabitacionUpdate` (= Create) |
-| PATCH | `/api/habitaciones/{habitacionId}/estado` | Bearer | Cuerpo `{ estado }` |
+| PATCH | `/api/habitaciones/{habitacionId}/estado` | Bearer | Cuerpo `{ estado }`. 409 `HABITACION_CON_HUESPED` al liberar una habitacion con check-in vigente |
 | PATCH | `/api/habitaciones/{habitacionId}/limpieza` | Bearer | Cuerpo `{ limpieza }` (permitido aunque `OCUPADA`) |
 | POST | `/api/habitaciones/{habitacionId}/imagenes` | ADMIN | `multipart/form-data`, campo `archivo` (JPEG/PNG/WEBP, max 5 MB). 201. Primera imagen queda principal |
 | DELETE | `/api/habitaciones/{habitacionId}/imagenes/{imagenId}` | ADMIN | 204. Si era principal, promueve otra |
 | PATCH | `/api/habitaciones/{habitacionId}/imagenes/{imagenId}/principal` | ADMIN | Marca la imagen como principal |
-| DELETE | `/api/habitaciones/{habitacionId}` | ADMIN | 204. 409 si tiene reservas futuras |
+| DELETE | `/api/habitaciones/{habitacionId}` | ADMIN | 204. 409 `HABITACION_CON_RESERVAS` si alguna vez tuvo reservas |
 
 **HabitacionCreate/Update**: `numero` (> 0), `piso` (> 0), `tipo`,
 `capacidad` (>= 1), `precioPorNoche` (> 0, 2 decimales), `estado`
@@ -231,9 +232,11 @@ Unicos roles existentes (`RolUsuario`): `ADMIN` y `RECEPCION`.
 
 | Metodo | Ruta | Auth | Notas |
 | --- | --- | --- | --- |
-| GET | `/api/reservas/disponibilidad` | Bearer | Ruta fija declarada antes de `/{id}`. Query: `entrada`, `salida`, `huespedes` (default 1), `tipo` |
+| GET | `/api/reservas/disponibilidad` | Bearer | Ruta fija declarada antes de `/{id}`. Query: `entrada`, `salida`, `huespedes` (default 1), `tipo`, `excluirReservaId` (al editar una reserva) |
+| GET | `/api/reservas/calendario` | Bearer | Query: `desde`, `hasta` (maximo 62 dias). Arreglo de `ReservaRead` que ocupan alguna noche del rango; sin `CANCELADA` ni `NO_SHOW` |
+| GET | `/api/reservas/movimientos` | Bearer | `{ fecha, llegadas[], salidas[] }` pendientes de hoy en Bogota, con las atrasadas. Cada item es `ReservaRead` + `saldoPendiente` |
 | POST | `/api/reservas` | Bearer | 201, estado inicial `PENDIENTE` |
-| GET | `/api/reservas` | Bearer | Paginado. Query: `estado`, `habitacionId`, `huespedId`, `desde`, `hasta`, `pagina`, `tamano` |
+| GET | `/api/reservas` | Bearer | Paginado. Query: `estado`, `habitacionId`, `huespedId`, `desde`, `hasta`, `q` (codigo, nombre o documento), `pagina`, `tamano` |
 | GET | `/api/reservas/{reservaId}` | Bearer | 404 |
 | PUT | `/api/reservas/{reservaId}` | Bearer | Editable solo en `PENDIENTE`/`CONFIRMADA` |
 | POST | `/api/reservas/{reservaId}/confirmar` | Bearer | `PENDIENTE` -> `CONFIRMADA` |
@@ -337,7 +340,8 @@ como numero.
 | PUT | `/api/usuarios/{usuarioId}` | 409 reglas (ultimo admin, duplicados) |
 | POST | `/api/usuarios/{usuarioId}/desactivar` | 409 reglas |
 | POST | `/api/usuarios/{usuarioId}/reactivar` | - |
-| DELETE | `/api/usuarios/{usuarioId}` | 204; 409 si es la propia cuenta |
+| DELETE | `/api/usuarios/{usuarioId}` | 204; 409 si es la propia cuenta o `USUARIO_CON_ACTIVIDAD` si ya registro reservas, pagos o consumos |
+| POST | `/api/usuarios/{usuarioId}/restablecer-password` | 204. Cuerpo `{ passwordNuevo }`. Cierra las sesiones del usuario; 409 si es la propia cuenta |
 
 > **Quirk verificado**: el parametro de listado se llama literalmente
 > `solo_activos` (con guion bajo), no `soloActivos`. El resto de parametros son

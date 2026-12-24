@@ -48,4 +48,16 @@ class UsuarioActualizar(CamelCaseSchema):
     activo: bool | None = None
 
 
+class RestablecerPasswordRequest(CamelCaseSchema):
+    password_nuevo: str
+
+    @field_validator("password_nuevo")
+    @classmethod
+    def password_fuerte(cls, valor: str) -> str:
+        problema = mensaje_de_fortaleza(valor)
+        if problema:
+            raise ValueError(problema)
+        return valor
+
+
 UsuarioPagina = Pagina[UsuarioRead]

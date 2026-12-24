@@ -1,209 +1,165 @@
-import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, Loader2, LockKeyhole, ShieldCheck } from "lucide-react";
+import { KeyRound, Lock, Moon, Sun, User, UserPlus } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useLocation, useNavigate } from "react-router";
 import { z } from "zod";
 
-import { mensajeDeError } from "@/api/errors";
-import { EstadoError } from "@/components/estados/EstadoError";
+import { AvisoError } from "@/components/estados/AvisoError";
+import { Marca } from "@/components/llavero/Marca";
+import { useTema } from "@/components/layout/tema-context";
 import { Boton } from "@/components/ui/button";
+import { Campo } from "@/components/ui/campo";
+import { CampoPassword } from "@/components/ui/campo-password";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useTituloPagina } from "@/lib/useTituloPagina";
 
+import { SaludoLogin } from "./SaludoLogin";
+import { TableroLogin } from "./TableroLogin";
 import { useAuth } from "./auth-context";
 
 const esquema = z.object({
   identificador: z
     .string()
     .trim()
-    .min(1, "Ingresa tu usuario o correo.")
-    .max(120, "El identificador es demasiado largo."),
-  password: z.string().min(1, "Ingresa tu contrasena."),
+    .min(1, "Escribe tu usuario o correo.")
+    .max(120, "El usuario o correo es demasiado largo."),
+  password: z.string().min(1, "Escribe tu contraseña."),
 });
 
 type Formulario = z.infer<typeof esquema>;
+
+const AYUDAS = [
+  {
+    icono: KeyRound,
+    pregunta: "¿Olvidaste tu contraseña?",
+    respuesta: "Un administrador puede darte una nueva.",
+  },
+  {
+    icono: UserPlus,
+    pregunta: "¿Es tu primer turno?",
+    respuesta: "Pide a un administrador que cree tu usuario.",
+  },
+];
 
 interface EstadoNavegacion {
   desde?: string;
 }
 
 export function LoginPage() {
+  useTituloPagina("Iniciar sesión");
   const { login } = useAuth();
+  const { oscuro, alternarTema } = useTema();
   const navigate = useNavigate();
   const ubicacion = useLocation();
-  const [mostrarPassword, setMostrarPassword] = useState(false);
-  const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
-
+  const [error, setError] = useState<unknown>(null);
   const {
     register,
     handleSubmit,
+    resetField,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<Formulario>({
     resolver: zodResolver(esquema),
-    defaultValues: {
-      identificador: "",
-      password: "",
-    },
+    defaultValues: { identificador: "", password: "" },
   });
 
-  const enviar = async (valores: Formulario) => {
-    setErrorGeneral(null);
-    const identificador = valores.identificador.trim();
-
+  const enviar = async ({ identificador, password }: Formulario) => {
+    setError(null);
     try {
       await login({
         ...(identificador.includes("@")
           ? { email: identificador }
           : { username: identificador }),
-        password: valores.password,
+        password,
       });
-
-      const destino =
-        (ubicacion.state as EstadoNavegacion | null)?.desde ?? "/";
+      const destino = (ubicacion.state as EstadoNavegacion | null)?.desde ?? "/";
       navigate(destino, { replace: true });
-    } catch (error) {
-      setErrorGeneral(mensajeDeError(error));
+    } catch (fallo) {
+      setError(fallo);
+      resetField("password");
+      setFocus("password");
     }
   };
 
   return (
-    <div className="fondo-login flex min-h-screen items-center justify-center px-4 py-8 sm:py-12">
-      <div className="grid w-full max-w-[1100px] overflow-hidden rounded-2xl border border-border bg-card/85 shadow-2xl backdrop-blur lg:grid-cols-2">
-        <section className="relative hidden flex-col justify-between gap-10 bg-gradient-to-br from-primary/15 via-transparent to-primary/10 p-12 lg:flex">
-          <div>
-            <span className="inline-block h-1 w-14 rounded-full bg-primary" />
-            <p className="mt-6 font-display text-4xl leading-tight text-foreground">
-              Hotel Fast
-            </p>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              La operacion diaria del hotel, ordenada en un solo lugar. Una
-              base clara para recepcion, reservas y gestion.
-            </p>
-          </div>
-
-          <ul className="space-y-3 text-sm text-muted-foreground">
-            <li className="flex items-center gap-3">
-              <ShieldCheck className="h-4 w-4 text-primary" aria-hidden />
-              Acceso restringido al personal autorizado.
-            </li>
-            <li className="flex items-center gap-3">
-              <LockKeyhole className="h-4 w-4 text-primary" aria-hidden />
-              Sesion protegida con renovacion automatica.
-            </li>
-          </ul>
-
-          <p className="text-xs uppercase tracking-[0.2em] text-primary">
-            Midnight &amp; Champagne
-          </p>
-        </section>
-
-        <section className="p-6 sm:p-10 lg:p-12">
-          <div className="mb-8 lg:hidden">
-            <span className="inline-block h-1 w-12 rounded-full bg-primary" />
-            <p className="mt-4 font-display text-3xl text-foreground">
-              Hotel Fast
-            </p>
-          </div>
-
-          <div className="max-w-md">
-            <h1 className="font-display text-2xl text-foreground sm:text-3xl">
-              Iniciar sesion
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Ingresa con tu usuario o correo para continuar.
-            </p>
-
-            <form
-              onSubmit={handleSubmit(enviar)}
-              noValidate
-              className="mt-8 space-y-5"
-            >
-              <div className="space-y-2">
-                <Label htmlFor="identificador">Usuario o correo</Label>
-                <Input
-                  id="identificador"
-                  autoFocus
-                  autoComplete="username"
-                  placeholder="admin o admin@hotel.com"
-                  aria-invalid={errors.identificador ? "true" : "false"}
-                  aria-describedby={
-                    errors.identificador ? "error-identificador" : undefined
-                  }
-                  {...register("identificador")}
-                />
-                {errors.identificador ? (
-                  <p
-                    id="error-identificador"
-                    className="text-sm text-destructive"
-                  >
-                    {errors.identificador.message}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password">Contrasena</Label>
-                <div className="relative">
-                  <Input
-                    id="password"
-                    type={mostrarPassword ? "text" : "password"}
-                    autoComplete="current-password"
-                    placeholder="Tu contrasena"
-                    className="pr-11"
-                    aria-invalid={errors.password ? "true" : "false"}
-                    aria-describedby={
-                      errors.password ? "error-password" : undefined
-                    }
-                    {...register("password")}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setMostrarPassword((valor) => !valor)}
-                    className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    aria-label={
-                      mostrarPassword
-                        ? "Ocultar contrasena"
-                        : "Mostrar contrasena"
-                    }
-                    title={
-                      mostrarPassword
-                        ? "Ocultar contrasena"
-                        : "Mostrar contrasena"
-                    }
-                  >
-                    {mostrarPassword ? (
-                      <EyeOff className="h-4 w-4" aria-hidden />
-                    ) : (
-                      <Eye className="h-4 w-4" aria-hidden />
-                    )}
-                  </button>
-                </div>
-                {errors.password ? (
-                  <p id="error-password" className="text-sm text-destructive">
-                    {errors.password.message}
-                  </p>
-                ) : null}
-              </div>
-
-              {errorGeneral ? (
-                <EstadoError titulo="No se pudo iniciar sesion" mensaje={errorGeneral} />
-              ) : null}
-
-              <Boton type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                    Ingresando...
-                  </>
-                ) : (
-                  "Iniciar sesion"
-                )}
-              </Boton>
-            </form>
-          </div>
-        </section>
+    <div className="relative flex min-h-dvh flex-col lg:grid lg:grid-cols-[1.15fr_1fr]">
+      <div className="flex flex-col justify-between gap-5 border-b bg-tablero px-6 py-5 text-tablero-foreground lg:border-b-0 lg:border-r lg:gap-8 lg:p-10 xl:p-14">
+        <Marca />
+        <div className="mx-auto w-full max-w-sm lg:max-w-[min(36rem,72vh)]">
+          <TableroLogin entrando={isSubmitting} />
+        </div>
+        <p className="hidden max-w-sm text-balance text-tablero-muted lg:block">
+          Reservas, habitaciones y cuentas del hotel, listas para el turno.
+        </p>
       </div>
+
+      <main className="flex flex-1 items-start justify-center px-6 py-10 sm:items-center">
+        <Boton
+          variant="ghost"
+          size="icon"
+          aria-label={oscuro ? "Usar tema claro" : "Usar tema oscuro"}
+          onClick={alternarTema}
+          className="absolute right-4 top-4 lg:right-6 lg:top-6"
+        >
+          {oscuro ? <Sun aria-hidden /> : <Moon aria-hidden />}
+        </Boton>
+        <div className="w-full max-w-md sm:rounded-lg sm:border sm:bg-card sm:p-8 sm:shadow-xl sm:shadow-black/5">
+          <SaludoLogin />
+          <p className="mt-6 border-t pt-6">
+            Escribe tus datos para entrar a tu turno.
+          </p>
+          <form
+            onSubmit={handleSubmit(enviar)}
+            noValidate
+            className="mt-5 space-y-5"
+          >
+            <Campo
+              etiqueta="Usuario o correo"
+              error={errors.identificador?.message}
+            >
+              <Input
+                icono={User}
+                placeholder="ana.perez o ana@hotel.com"
+                autoFocus
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                {...register("identificador")}
+              />
+            </Campo>
+            <Campo etiqueta="Contraseña" error={errors.password?.message}>
+              <CampoPassword
+                icono={Lock}
+                placeholder="Escribe tu contraseña"
+                autoComplete="current-password"
+                {...register("password")}
+              />
+            </Campo>
+            <AvisoError error={error} />
+            <Boton
+              type="submit"
+              size="lg"
+              className="w-full"
+              ocupado={isSubmitting}
+            >
+              {isSubmitting ? "Entrando…" : "Iniciar sesión"}
+            </Boton>
+          </form>
+          <dl className="mt-7 space-y-4 border-t pt-6 text-sm">
+            {AYUDAS.map(({ icono: Icono, pregunta, respuesta }) => (
+              <div key={pregunta} className="grid grid-cols-[auto_1fr] gap-x-3">
+                <Icono
+                  className="row-span-2 mt-0.5 h-4 w-4 text-muted-foreground"
+                  aria-hidden
+                />
+                <dt className="font-semibold">{pregunta}</dt>
+                <dd className="text-muted-foreground">{respuesta}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </main>
     </div>
   );
 }
