@@ -1,8 +1,9 @@
 import { construirUrlApi } from "./config";
-import { ApiError, mapearError } from "./errors";
+import { ApiError, mapearError, mensajePorCodigo } from "./errors";
 import {
   notificarExpiracionSesion,
   obtenerAccessToken,
+  obtenerRefreshToken,
   renovarSesion,
 } from "./session";
 
@@ -56,6 +57,11 @@ export async function solicitar<T>(
       if (renovado) {
         return solicitar<T>(ruta, { ...opciones, reintentar: false });
       }
+      if (obtenerRefreshToken()) {
+        // El refresh no llego a responder (red o limite), pero la sesion sigue
+        // siendo valida: no se expulsa al usuario por un corte de conexion.
+        throw new ApiError(mensajePorCodigo("RED"), "RED", 0);
+      }
       notificarExpiracionSesion();
     }
 
@@ -74,16 +80,12 @@ export async function solicitar<T>(
     }
     if (error instanceof DOMException && error.name === "AbortError") {
       throw new ApiError(
-        "El servidor tardo demasiado en responder.",
+        mensajePorCodigo("TIEMPO_AGOTADO"),
         "TIEMPO_AGOTADO",
         0,
       );
     }
-    throw new ApiError(
-      "No se pudo conectar con el servidor.",
-      "RED",
-      0,
-    );
+    throw new ApiError(mensajePorCodigo("RED"), "RED", 0);
   } finally {
     clearTimeout(temporizador);
   }

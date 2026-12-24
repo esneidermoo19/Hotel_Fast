@@ -1,11 +1,123 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { actualizarEstadoHabitacion, actualizarLimpiezaHabitacion, listarHabitaciones, type EstadoHabitacion, type EstadoLimpieza } from "@/api/habitaciones";
-import { mensajeDeError } from "@/api/errors";
-import { EstadoCarga } from "@/components/estados/EstadoCarga";
-import { EstadoError } from "@/components/estados/EstadoError";
-import { Card, CardContent } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
+import { useState } from "react";
+import { Plus } from "lucide-react";
 
-const nombreEstado:Record<EstadoHabitacion,string>={DISPONIBLE:"Disponible",OCUPADA:"Ocupada",MANTENIMIENTO:"Mantenimiento"};
-export function HabitacionesPage(){const qc=useQueryClient();const q=useQuery({queryKey:["habitaciones"],queryFn:listarHabitaciones});const m=useMutation({mutationFn:({id,estado}:{id:number;estado:EstadoHabitacion})=>actualizarEstadoHabitacion(id,estado),onSuccess:()=>qc.invalidateQueries({queryKey:["habitaciones"]})});const l=useMutation({mutationFn:({id,limpieza}:{id:number;limpieza:EstadoLimpieza})=>actualizarLimpiezaHabitacion(id,limpieza),onSuccess:()=>qc.invalidateQueries({queryKey:["habitaciones"]})});return <div className="space-y-6"><header><h2 className="font-display text-3xl">Habitaciones</h2><p className="mt-2 text-sm text-muted-foreground">Inventario y estado operativo del hotel.</p></header>{q.isPending?<EstadoCarga mensaje="Cargando habitaciones..."/>:null}{q.isError?<EstadoError mensaje={mensajeDeError(q.error)} onReintentar={()=>void q.refetch()}/>:null}{m.isError||l.isError?<EstadoError mensaje={mensajeDeError(m.error??l.error)}/>:null}<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{q.data?.map(h=><Card key={h.id}><CardContent className="space-y-4 p-5"><div className="flex justify-between"><div><p className="text-xs text-muted-foreground">Piso {h.piso}</p><h3 className="text-2xl font-semibold">Habitación {h.numero}</h3></div><span className="rounded-full bg-primary/10 px-3 py-1 text-xs text-primary">{h.tipo}</span></div><p className="text-sm text-muted-foreground">Capacidad {h.capacidad} · ${h.precioPorNoche.toLocaleString("es-CO")} por noche</p>{h.descripcion?<p className="text-sm">{h.descripcion}</p>:null}<div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label htmlFor={`estado-${h.id}`}>Estado</Label><select id={`estado-${h.id}`} className={selectClass} value={h.estado} onChange={e=>m.mutate({id:h.id,estado:e.target.value as EstadoHabitacion})}>{Object.entries(nombreEstado).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></div><div className="space-y-1"><Label htmlFor={`limpieza-${h.id}`}>Limpieza</Label><select id={`limpieza-${h.id}`} className={selectClass} value={h.limpieza} onChange={e=>l.mutate({id:h.id,limpieza:e.target.value as EstadoLimpieza})}><option value="LIMPIA">Limpia</option><option value="SUCIA">Sucia</option></select></div></div></CardContent></Card>)}</div>{q.data?.length===0?<p className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">No hay habitaciones registradas.</p>:null}</div>}
-const selectClass="h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+import type { Habitacion } from "@/api/habitaciones";
+import { EstadoError } from "@/components/estados/EstadoError";
+import { EstadoVacio } from "@/components/estados/EstadoVacio";
+import { Esqueleto } from "@/components/estados/Esqueleto";
+import { EncabezadoPagina } from "@/components/layout/EncabezadoPagina";
+import { Boton } from "@/components/ui/button";
+import { FiltroOpciones } from "@/components/ui/filtros";
+import { Superficie } from "@/components/ui/tabla";
+import { useAuth } from "@/features/auth/auth-context";
+import { Tablero } from "@/features/tablero/Tablero";
+import { useTablero } from "@/features/tablero/useTablero";
+import { plural } from "@/lib/formato";
+
+import { FormularioHabitacion } from "./FormularioHabitacion";
+
+type Filtro = "todas" | "listas" | "limpiar" | "ocupadas" | "mantenimiento";
+
+const FILTROS: {
+  valor: Filtro;
+  etiqueta: string;
+  cumple: (habitacion: Habitacion) => boolean;
+}[] = [
+  { valor: "todas", etiqueta: "Todas", cumple: () => true },
+  {
+    valor: "listas",
+    etiqueta: "Listas",
+    cumple: (h) => h.estado === "DISPONIBLE" && h.limpieza === "LIMPIA",
+  },
+  {
+    valor: "limpiar",
+    etiqueta: "Por limpiar",
+    cumple: (h) => h.limpieza === "SUCIA",
+  },
+  {
+    valor: "ocupadas",
+    etiqueta: "Ocupadas",
+    cumple: (h) => h.estado === "OCUPADA",
+  },
+  {
+    valor: "mantenimiento",
+    etiqueta: "Mantenimiento",
+    cumple: (h) => h.estado === "MANTENIMIENTO",
+  },
+];
+
+export function HabitacionesPage() {
+  const { usuario } = useAuth();
+  const datos = useTablero();
+  const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [creando, setCreando] = useState(false);
+  const esAdmin = usuario?.role === "ADMIN";
+  const todas = datos.habitaciones.data;
+  const visibles = todas?.filter(
+    FILTROS.find(({ valor }) => valor === filtro)?.cumple ?? (() => true),
+  );
+
+  const botonNueva = esAdmin ? (
+    <Boton variant="outline" onClick={() => setCreando(true)}>
+      <Plus aria-hidden />
+      Nueva habitación
+    </Boton>
+  ) : null;
+
+  return (
+    <>
+      <EncabezadoPagina
+        titulo="Habitaciones"
+        descripcion={todas ? plural(todas.length, "habitación", "habitaciones") : null}
+      >
+        {botonNueva}
+      </EncabezadoPagina>
+
+      {datos.habitaciones.isPending ? <Esqueleto className="h-96" /> : null}
+      {datos.habitaciones.isError ? (
+        <Superficie>
+          <EstadoError
+            titulo="No se pudieron cargar las habitaciones"
+            error={datos.habitaciones.error}
+            onReintentar={() => void datos.habitaciones.refetch()}
+          />
+        </Superficie>
+      ) : null}
+
+      {todas && visibles ? (
+        todas.length === 0 ? (
+          <Superficie>
+            <EstadoVacio
+              titulo="Aún no hay habitaciones"
+              descripcion="Crea la primera para empezar a recibir reservas."
+            >
+              {botonNueva}
+            </EstadoVacio>
+          </Superficie>
+        ) : (
+          <div className="space-y-4">
+            <FiltroOpciones
+              etiqueta="Filtrar habitaciones"
+              valor={filtro}
+              onCambiar={setFiltro}
+              opciones={FILTROS.map(({ valor, etiqueta, cumple }) => ({
+                valor,
+                etiqueta,
+                cantidad: todas.filter(cumple).length,
+              }))}
+            />
+            {visibles.length > 0 ? (
+              <Tablero habitaciones={visibles} datos={datos} />
+            ) : (
+              <Superficie>
+                <EstadoVacio titulo="Ninguna habitación en este estado" />
+              </Superficie>
+            )}
+          </div>
+        )
+      ) : null}
+
+      {creando ? <FormularioHabitacion onCerrar={() => setCreando(false)} /> : null}
+    </>
+  );
+}

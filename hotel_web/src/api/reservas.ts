@@ -1,9 +1,75 @@
 import { solicitar } from "./client";
+import { conParametros, cuerpo } from "./consulta";
 import type { components } from "./schema";
-export type Reserva = components["schemas"]["ReservaRead"];
-export type DatosReserva = components["schemas"]["ReservaCreate"];
-export type EstadoReserva = components["schemas"]["EstadoReserva"];
-export type PaginaReservas = components["schemas"]["Pagina_ReservaRead_"];
-export function listarReservas(pagina:number, estado?:EstadoReserva) { const p=new URLSearchParams({pagina:String(pagina),tamano:"10"}); if(estado)p.set("estado",estado); return solicitar<PaginaReservas>(`/api/reservas?${p}`); }
-export function crearReserva(datos:DatosReserva) { return solicitar<Reserva>("/api/reservas",{method:"POST",body:JSON.stringify(datos)}); }
-export function actuarReserva(id:number, accion:"confirmar"|"cancelar"|"no-show"|"check-in"|"check-out", motivo?:string) { return solicitar<unknown>(`/api/reservas/${id}/${accion}`,{method:"POST",...(motivo?{body:JSON.stringify({motivo})}:{})}); }
+
+type Esquemas = components["schemas"];
+export type Reserva = Esquemas["ReservaRead"];
+export type ReservaConSaldo = Esquemas["ReservaConSaldo"];
+export type ReservaFinalizada = Esquemas["CheckOutRead"];
+export type DatosReserva = Esquemas["ReservaCreate"];
+export type EstadoReserva = Esquemas["EstadoReserva"];
+export type HabitacionLibre = Esquemas["HabitacionResumen"];
+export type AccionReserva =
+  | "confirmar"
+  | "cancelar"
+  | "no-show"
+  | "check-in"
+  | "check-out"
+  | "extender";
+
+export interface FiltrosReservas {
+  q?: string;
+  estado?: EstadoReserva;
+  pagina: number;
+  tamano: number;
+}
+
+export function listarReservas(filtros: FiltrosReservas) {
+  return solicitar<Esquemas["Pagina_ReservaRead_"]>(
+    conParametros("/api/reservas", { ...filtros }),
+  );
+}
+
+export function obtenerReserva(id: number) {
+  return solicitar<Reserva>(`/api/reservas/${id}`);
+}
+
+export function obtenerMovimientos() {
+  return solicitar<Esquemas["MovimientosRead"]>("/api/reservas/movimientos");
+}
+
+export function obtenerCalendario(desde: string, hasta: string) {
+  return solicitar<Reserva[]>(
+    conParametros("/api/reservas/calendario", { desde, hasta }),
+  );
+}
+
+export function consultarDisponibilidad(parametros: {
+  entrada: string;
+  salida: string;
+  huespedes: number;
+  excluirReservaId?: number;
+}) {
+  return solicitar<HabitacionLibre[]>(
+    conParametros("/api/reservas/disponibilidad", parametros),
+  );
+}
+
+export function crearReserva(datos: DatosReserva) {
+  return solicitar<Reserva>("/api/reservas", cuerpo("POST", datos));
+}
+
+export function actualizarReserva(id: number, datos: Esquemas["ReservaUpdate"]) {
+  return solicitar<Reserva>(`/api/reservas/${id}`, cuerpo("PUT", datos));
+}
+
+export function ejecutarAccionReserva(
+  id: number,
+  accion: AccionReserva,
+  datos?: { motivo: string } | { nuevaFechaSalida: string },
+) {
+  return solicitar<Reserva | ReservaFinalizada>(
+    `/api/reservas/${id}/${accion}`,
+    datos ? cuerpo("POST", datos) : { method: "POST" },
+  );
+}

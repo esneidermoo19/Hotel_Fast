@@ -118,3 +118,17 @@ Crea una habitación y cambia su estado usando el token:
 ```powershell
 $habitacion = curl.exe -s -X POST http://localhost:8000/api/habitaciones -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d '{"numero":101,"tipo":"DOBLE","capacidad":2,"precioPorNoche":120.50}' | ConvertFrom-Json
 curl.exe -i -X PATCH "http://localhost:8000/api/habitaciones/$($habitacion.id)/estado" -H "Authorization: Bearer $token" -H "Content-Type: application/json" -d '{"estado":"OCUPADA"}'
+
+## Cliente web
+
+`hotel_web/` es el cliente de recepción y administración (React, TypeScript y
+Vite). Con la API en `http://localhost:8000`:
+
+```powershell
+cd hotel_web
+npm ci
+npm run dev
+```
+
+Las convenciones, el sistema de diseño y los comandos de verificación están en
+`hotel_web/AGENTS.md`.

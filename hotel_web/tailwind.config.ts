@@ -1,72 +1,96 @@
 import type { Config } from "tailwindcss";
 
+const token = (nombre: string) => `hsl(var(--${nombre}) / <alpha-value>)`;
+
 export default {
   darkMode: ["class"],
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
-    container: {
-      center: true,
-      padding: "1.5rem",
-      screens: {
-        "2xl": "1280px",
-      },
-    },
     extend: {
       fontFamily: {
-        display: [
-          "Iowan Old Style",
-          "Palatino Linotype",
-          "Book Antiqua",
-          "Georgia",
-          "serif",
-        ],
+        sans: ["Archivo", "system-ui", "sans-serif"],
       },
       colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
+        border: token("border"),
+        input: token("input"),
+        ring: token("ring"),
+        background: token("background"),
+        foreground: token("foreground"),
         primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+          DEFAULT: token("primary"),
+          foreground: token("primary-foreground"),
         },
         secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
+          DEFAULT: token("secondary"),
+          foreground: token("secondary-foreground"),
         },
         destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
+          DEFAULT: token("destructive"),
+          foreground: token("destructive-foreground"),
         },
         muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
+          DEFAULT: token("muted"),
+          foreground: token("muted-foreground"),
         },
         accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
+          DEFAULT: token("accent"),
+          foreground: token("accent-foreground"),
         },
         card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
+          DEFAULT: token("card"),
+          foreground: token("card-foreground"),
         },
+        tablero: {
+          DEFAULT: token("tablero"),
+          foreground: token("tablero-foreground"),
+          muted: token("tablero-muted"),
+          hueco: token("tablero-hueco"),
+          ocupado: token("tablero-ocupado"),
+        },
+        disponible: token("disponible"),
+        ocupada: token("ocupada"),
+        pendiente: token("pendiente"),
+        confirmada: token("confirmada"),
+        inactiva: token("inactiva"),
       },
       borderRadius: {
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+        lg: "0.625rem",
+        md: "0.4375rem",
+        sm: "0.25rem",
       },
       keyframes: {
-        "fade-in": {
-          from: { opacity: "0", transform: "translateY(4px)" },
-          to: { opacity: "1", transform: "translateY(0)" },
+        aparecer: {
+          from: { opacity: "0", transform: "translateY(6px)" },
+          to: { opacity: "1", transform: "none" },
+        },
+        "entrar-lado": {
+          from: { transform: "translateX(24px)", opacity: "0" },
+          to: { transform: "none", opacity: "1" },
+        },
+        colgar: {
+          "0%": { transform: "rotate(9deg)" },
+          "35%": { transform: "rotate(-6deg)" },
+          "65%": { transform: "rotate(3deg)" },
+          "100%": { transform: "rotate(0)" },
         },
       },
       animation: {
-        "fade-in": "fade-in 180ms ease-out",
+        aparecer: "aparecer 160ms ease-out",
+        "entrar-lado": "entrar-lado 180ms ease-out",
+        colgar: "colgar 900ms ease-out both",
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Anchos de Archivo: titulares anchos como rotulo de hotel, cifras estrechas.
+    ({
+      addUtilities,
+    }: {
+      addUtilities: (u: Record<string, Record<string, string>>) => void;
+    }) =>
+      addUtilities({
+        ".ancho-rotulo": { "font-stretch": "115%" },
+        ".ancho-estrecho": { "font-stretch": "80%" },
+      }),
+  ],
 } satisfies Config;

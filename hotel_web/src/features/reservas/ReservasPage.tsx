@@ -1,14 +1,240 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { crearReserva, listarReservas, actuarReserva, type EstadoReserva } from "@/api/reservas";
-import { listarHuespedes } from "@/api/huespedes";
-import { listarHabitaciones } from "@/api/habitaciones";
-import { mensajeDeError } from "@/api/errors";
-import { EstadoCarga } from "@/components/estados/EstadoCarga";
+import { Link, useNavigate, useSearchParams } from "react-router";
+
+import { listarReservas, type EstadoReserva } from "@/api/reservas";
 import { EstadoError } from "@/components/estados/EstadoError";
-import { Boton } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-const estados:EstadoReserva[]=["PENDIENTE","CONFIRMADA","CHECK_IN","CHECK_OUT","CANCELADA","NO_SHOW"];
-const etiquetas:Record<EstadoReserva,string>={PENDIENTE:"Pendiente",CONFIRMADA:"Confirmada",CHECK_IN:"Alojado",CHECK_OUT:"Finalizada",CANCELADA:"Cancelada",NO_SHOW:"No se presentó"};
-export function ReservasPage(){const [pagina,setPagina]=useState(1);const [estado,setEstado]=useState<EstadoReserva|"">("");const qc=useQueryClient();const q=useQuery({queryKey:["reservas",pagina,estado],queryFn:()=>listarReservas(pagina,estado||undefined)});const hs=useQuery({queryKey:["huespedes","reservas"],queryFn:()=>listarHuespedes({pagina:1,tamano:100})});const rooms=useQuery({queryKey:["habitaciones"],queryFn:listarHabitaciones});const [error,setError]=useState("");const [form,setForm]=useState(false);const [busy,setBusy]=useState(false);const reload=()=>qc.invalidateQueries({queryKey:["reservas"]});const mut=useMutation({mutationFn:({id,accion,motivo}:{id:number;accion:"confirmar"|"cancelar"|"no-show"|"check-in"|"check-out";motivo?:string})=>actuarReserva(id,accion,motivo),onSuccess:()=>{setError("");void reload()},onError:e=>setError(mensajeDeError(e))});async function crear(e:React.FormEvent<HTMLFormElement>){e.preventDefault();setError("");const fd=new FormData(e.currentTarget);setBusy(true);try{await crearReserva({huespedId:Number(fd.get("huesped")),habitacionId:Number(fd.get("habitacion")),fechaEntrada:String(fd.get("entrada")),fechaSalida:String(fd.get("salida")),numeroHuespedes:Number(fd.get("personas"))});setForm(false);await reload()}catch(err){setError(mensajeDeError(err))}finally{setBusy(false)}}return <div className="space-y-6"><header className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-display text-3xl">Reservas</h2><p className="mt-2 text-sm text-muted-foreground">Estancias, llegadas y salidas.</p></div><Boton onClick={()=>setForm(!form)}>{form?"Cerrar":"Nueva reserva"}</Boton></header>{form?<Card><CardContent className="p-5"><form onSubmit={crear} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"><label className="text-sm">Huésped<select name="huesped" required className={sel}>{hs.data?.items.map(h=><option key={h.id} value={h.id}>{h.nombres} {h.apellidos} · {h.numeroDocumento}</option>)}</select></label><label className="text-sm">Habitación<select name="habitacion" required className={sel}>{rooms.data?.map(h=><option key={h.id} value={h.id}>#{h.numero} · {h.tipo}</option>)}</select></label><label className="text-sm">Entrada<input name="entrada" type="date" required className={sel}/></label><label className="text-sm">Salida<input name="salida" type="date" required className={sel}/></label><label className="text-sm">Personas<input name="personas" type="number" min="1" defaultValue="1" required className={sel}/></label><div className="flex justify-end sm:col-span-2 lg:col-span-5"><Boton type="submit" disabled={busy||!hs.data?.items.length||!rooms.data?.length}>{busy?"Guardando...":"Crear reserva"}</Boton></div></form></CardContent></Card>:null}{error?<EstadoError mensaje={error}/>:null}{q.isPending?<EstadoCarga mensaje="Cargando reservas..."/>:null}{q.isError?<EstadoError mensaje={mensajeDeError(q.error)} onReintentar={()=>void q.refetch()}/>:null}<Card><CardContent className="p-4"><label className="text-sm">Filtrar por estado<select className={sel} value={estado} onChange={e=>{setEstado(e.target.value as EstadoReserva|"");setPagina(1)}}><option value="">Todos</option>{estados.map(s=><option key={s} value={s}>{etiquetas[s]}</option>)}</select></label><div className="mt-4 space-y-3">{q.data?.items.map(r=><article key={r.id} className="flex flex-col gap-3 rounded-lg border p-4 md:flex-row md:items-center md:justify-between"><div><p className="font-semibold">{r.codigo} · {r.huesped.nombres} {r.huesped.apellidos}</p><p className="text-sm text-muted-foreground">Hab. {r.habitacion.numero} · {r.fechaEntrada} a {r.fechaSalida} · {r.numeroHuespedes} personas</p><p className="mt-1 text-sm">{etiquetas[r.estado]} · ${r.totalEstimado.toLocaleString("es-CO")}</p></div><div className="flex flex-wrap gap-2">{r.estado==="PENDIENTE"?<><Boton size="sm" onClick={()=>mut.mutate({id:r.id,accion:"confirmar"})}>Confirmar</Boton><Boton size="sm" variant="outline" onClick={()=>{const motivo=window.prompt("Motivo de cancelación (mínimo 3 caracteres)");if(motivo)mut.mutate({id:r.id,accion:"cancelar",motivo})}}>Cancelar</Boton></>:null}{r.estado==="CONFIRMADA"?<><Boton size="sm" onClick={()=>mut.mutate({id:r.id,accion:"check-in"})}>Check-in</Boton><Boton size="sm" variant="outline" onClick={()=>{const motivo=window.prompt("Motivo de cancelación (mínimo 3 caracteres)");if(motivo)mut.mutate({id:r.id,accion:"cancelar",motivo})}}>Cancelar</Boton></>:null}{r.estado==="CHECK_IN"?<Boton size="sm" onClick={()=>mut.mutate({id:r.id,accion:"check-out"})}>Check-out</Boton>:null}</div></article>)}</div><div className="mt-4 flex justify-between text-sm"><span>{q.data?.total??0} reservas · página {pagina}</span><div className="flex gap-2"><Boton variant="outline" size="sm" disabled={pagina<=1} onClick={()=>setPagina(pagina-1)}>Anterior</Boton><Boton variant="outline" size="sm" disabled={!q.data||pagina*10>=q.data.total} onClick={()=>setPagina(pagina+1)}>Siguiente</Boton></div></div></CardContent></Card></div>}
-const sel="mt-1 h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
+import { EstadoVacio } from "@/components/estados/EstadoVacio";
+import { EsqueletoLista } from "@/components/estados/Esqueleto";
+import { EncabezadoPagina } from "@/components/layout/EncabezadoPagina";
+import { estilosBoton } from "@/components/ui/boton-estilos";
+import { Estado } from "@/components/ui/estado";
+import { Buscador, FiltroOpciones } from "@/components/ui/filtros";
+import { Paginacion } from "@/components/ui/paginacion";
+import { Superficie, Tabla, Td, Th } from "@/components/ui/tabla";
+import { ESTADO_RESERVA, documento, opciones } from "@/lib/etiquetas";
+import { contarNoches, formatearRango } from "@/lib/fechas";
+import { moneda, plural } from "@/lib/formato";
+import { useValorDiferido } from "@/lib/useValorDiferido";
+
+const TAMANO = 15;
+
+export function ReservasPage() {
+  const [parametros, setParametros] = useSearchParams();
+  // La busqueda global del encabezado cambia ?q= desde fuera: `key` reinicia
+  // el campo de texto con el valor nuevo.
+  const q = parametros.get("q") ?? "";
+  return (
+    <ListaReservas
+      key={q}
+      busquedaInicial={q}
+      onLimpiar={() => setParametros({}, { replace: true })}
+    />
+  );
+}
+
+function ListaReservas({
+  busquedaInicial,
+  onLimpiar,
+}: {
+  busquedaInicial: string;
+  onLimpiar: () => void;
+}) {
+  const navigate = useNavigate();
+  const [texto, setTexto] = useState(busquedaInicial);
+  const [estado, setEstado] = useState<EstadoReserva | "TODAS">("TODAS");
+  const [pagina, setPagina] = useState(1);
+  const q = useValorDiferido(texto.trim());
+
+  const consulta = useQuery({
+    queryKey: ["reservas", "lista", q, estado, pagina],
+    queryFn: () =>
+      listarReservas({
+        q,
+        estado: estado === "TODAS" ? undefined : estado,
+        pagina,
+        tamano: TAMANO,
+      }),
+    placeholderData: keepPreviousData,
+  });
+  const filtrando = q !== "" || estado !== "TODAS";
+
+  return (
+    <>
+      <EncabezadoPagina titulo="Reservas" />
+      <div className="mb-4 space-y-3">
+        <Buscador
+          aria-label="Buscar reservas"
+          placeholder="Huésped, documento o código"
+          className="max-w-md"
+          value={texto}
+          onChange={(evento) => {
+            setTexto(evento.target.value);
+            setPagina(1);
+          }}
+        />
+        <FiltroOpciones
+          etiqueta="Filtrar por estado"
+          valor={estado}
+          onCambiar={(valor) => {
+            setEstado(valor);
+            setPagina(1);
+          }}
+          opciones={[
+            { valor: "TODAS" as const, etiqueta: "Todas" },
+            ...opciones(ESTADO_RESERVA).map(([valor, etiqueta]) => ({
+              valor,
+              etiqueta,
+            })),
+          ]}
+        />
+      </div>
+
+      <Superficie aria-busy={consulta.isFetching}>
+        {consulta.isPending ? <EsqueletoLista filas={8} /> : null}
+        {consulta.isError ? (
+          <EstadoError
+            titulo="No se pudieron cargar las reservas"
+            error={consulta.error}
+            onReintentar={() => void consulta.refetch()}
+          />
+        ) : null}
+        {consulta.data?.items.length === 0 ? (
+          filtrando ? (
+            <EstadoVacio
+              titulo="Ninguna reserva coincide"
+              descripcion="Prueba con el apellido, el número de documento o quita los filtros."
+            >
+              <button
+                type="button"
+                className={estilosBoton({ variant: "outline", size: "sm" })}
+                onClick={() => {
+                  setTexto("");
+                  setEstado("TODAS");
+                  setPagina(1);
+                  if (busquedaInicial) {
+                    onLimpiar();
+                  }
+                }}
+              >
+                Quitar filtros
+              </button>
+            </EstadoVacio>
+          ) : (
+            <EstadoVacio
+              titulo="Aún no hay reservas"
+              descripcion="Cuando registres la primera, aparecerá aquí y en el calendario."
+            >
+              <Link to="/reservas/nueva" className={estilosBoton()}>
+                Nueva reserva
+              </Link>
+            </EstadoVacio>
+          )
+        ) : null}
+
+        {consulta.data && consulta.data.items.length > 0 ? (
+          <>
+            <ul className="divide-y md:hidden">
+              {consulta.data.items.map((reserva) => (
+                <li key={reserva.id}>
+                  <Link
+                    to={`/reservas/${reserva.id}`}
+                    className="flex gap-4 px-4 py-3.5 hover:bg-accent"
+                  >
+                    <span className="ancho-estrecho w-10 text-xl font-extrabold leading-6">
+                      {reserva.habitacion.numero}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-semibold">
+                        {reserva.huesped.nombres} {reserva.huesped.apellidos}
+                      </span>
+                      <span className="block text-sm text-muted-foreground">
+                        {formatearRango(reserva.fechaEntrada, reserva.fechaSalida)},{" "}
+                        {moneda(reserva.totalEstimado)}
+                      </span>
+                      <Estado
+                        tono={ESTADO_RESERVA[reserva.estado].tono}
+                        className="mt-1.5"
+                      >
+                        {ESTADO_RESERVA[reserva.estado].etiqueta}
+                      </Estado>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <div className="hidden md:block">
+              <Tabla titulo="Reservas">
+                <thead>
+                  <tr>
+                    <Th>Huésped</Th>
+                    <Th>Habitación</Th>
+                    <Th>Estancia</Th>
+                    <Th>Estado</Th>
+                    <Th className="text-right">Alojamiento</Th>
+                    <Th>Código</Th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {consulta.data.items.map((reserva) => (
+                    <tr
+                      key={reserva.id}
+                      className="cursor-pointer hover:bg-accent/60"
+                      onClick={() => navigate(`/reservas/${reserva.id}`)}
+                    >
+                      <Td>
+                        <Link
+                          to={`/reservas/${reserva.id}`}
+                          className="font-semibold hover:underline"
+                          onClick={(evento) => evento.stopPropagation()}
+                        >
+                          {reserva.huesped.nombres} {reserva.huesped.apellidos}
+                        </Link>
+                        <span className="block text-muted-foreground">
+                          {documento(reserva.huesped)}
+                        </span>
+                      </Td>
+                      <Td className="ancho-estrecho text-lg font-extrabold">
+                        {reserva.habitacion.numero}
+                      </Td>
+                      <Td className="whitespace-nowrap">
+                        {formatearRango(reserva.fechaEntrada, reserva.fechaSalida)}
+                        <span className="block text-muted-foreground">
+                          {plural(
+                            contarNoches(reserva.fechaEntrada, reserva.fechaSalida),
+                            "noche",
+                          )}
+                          , {plural(reserva.numeroHuespedes, "persona")}
+                        </span>
+                      </Td>
+                      <Td>
+                        <Estado tono={ESTADO_RESERVA[reserva.estado].tono}>
+                          {ESTADO_RESERVA[reserva.estado].etiqueta}
+                        </Estado>
+                      </Td>
+                      <Td className="whitespace-nowrap text-right font-semibold">
+                        {moneda(reserva.totalEstimado)}
+                      </Td>
+                      <Td className="whitespace-nowrap text-muted-foreground">
+                        {reserva.codigo}
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Tabla>
+            </div>
+            <div className="border-t px-4 py-3">
+              <Paginacion
+                pagina={pagina}
+                tamano={TAMANO}
+                total={consulta.data.total}
+                nombre={["reserva", "reservas"]}
+                onCambiar={setPagina}
+              />
+            </div>
+          </>
+        ) : null}
+      </Superficie>
+    </>
+  );
+}

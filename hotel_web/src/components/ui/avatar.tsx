@@ -1,21 +1,14 @@
-import type { HTMLAttributes } from "react";
-
 import { cn, iniciales } from "@/lib/utils";
 
-export interface AvatarProps extends HTMLAttributes<HTMLSpanElement> {
-  nombre: string;
-}
-
-export function Avatar({ nombre, className, ...props }: AvatarProps) {
+/** Iniciales decorativas: el nombre completo siempre se muestra al lado. */
+export function Avatar({ nombre, className }: { nombre: string; className?: string }) {
   return (
     <span
+      aria-hidden
       className={cn(
-        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-sm font-semibold text-primary",
+        "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-bold text-secondary-foreground",
         className,
       )}
-      title={nombre.trim() || "Usuario"}
-      aria-label={nombre.trim() || "Usuario"}
-      {...props}
     >
       {iniciales(nombre)}
     </span>
