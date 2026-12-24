@@ -58,6 +58,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = DEFAULT_CORS_ORIGINS
     cors_origin_regex: str | None = None
     login_rate_limit_per_minute: int = 5
+    refresh_rate_limit_per_minute: int = 60
     global_rate_limit_per_minute: int = 300
     login_max_attempts: int = 10
     login_lockout_minutes: int = 15

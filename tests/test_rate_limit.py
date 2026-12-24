@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.config import Settings
+from app.core.config import Settings, settings
 from app.core.limiter import limiter
 
 INTENTOS = 6
@@ -69,10 +69,12 @@ def test_refresh_tambien_es_limitado(
             "/api/auth/refresh",
             json={"refreshToken": f"token-{indice}"},
         ).status_code
-        for indice in range(INTENTOS)
+        for indice in range(settings.refresh_rate_limit_per_minute + 1)
     ]
 
-    assert 429 in codigos
+    # Recargar la pagina varias veces no debe agotar el limite del login.
+    assert 429 not in codigos[:INTENTOS]
+    assert codigos[-1] == 429
 
 
 def test_limite_configurado_por_defecto() -> None:

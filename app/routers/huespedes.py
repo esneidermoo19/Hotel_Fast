@@ -13,11 +13,22 @@ from app.schemas.huesped import (
     HuespedUpdate,
     ReservaDeHuespedRead,
 )
-from app.services import huesped_service
+from app.services import auditoria_service, huesped_service
 
 router = APIRouter(prefix="/api/huespedes", tags=["huespedes"])
 usuarios_autorizados = require_roles(RolUsuario.ADMIN, RolUsuario.RECEPCION)
 solo_administradores = require_roles(RolUsuario.ADMIN)
+
+
+def _auditar(db: Session, usuario: Usuario, accion: str, huesped_id: int) -> None:
+    """Registra quien toco la ficha, sin copiar datos personales."""
+    auditoria_service.registrar_auditoria(
+        db,
+        usuario_id=usuario.id,
+        accion=accion,
+        entidad="Huesped",
+        entidad_id=huesped_id,
+    )
 
 
 @router.get(
@@ -93,7 +104,9 @@ def crear_huesped(
     db: Annotated[Session, Depends(get_db)],
     usuario: Annotated[Usuario, Depends(usuarios_autorizados)],
 ) -> HuespedRead:
-    return huesped_service.crear_huesped(db, datos)
+    huesped = huesped_service.crear_huesped(db, datos)
+    _auditar(db, usuario, "CREATE", huesped.id)
+    return huesped
 
 
 @router.put(
@@ -115,7 +128,9 @@ def actualizar_huesped(
     db: Annotated[Session, Depends(get_db)],
     usuario: Annotated[Usuario, Depends(usuarios_autorizados)],
 ) -> HuespedRead:
-    return huesped_service.actualizar_huesped(db, huesped_id, datos)
+    huesped = huesped_service.actualizar_huesped(db, huesped_id, datos)
+    _auditar(db, usuario, "UPDATE", huesped_id)
+    return huesped
 
 
 @router.delete(
@@ -137,6 +152,7 @@ def eliminar_huesped(
     usuario: Annotated[Usuario, Depends(solo_administradores)],
 ) -> Response:
     huesped_service.eliminar_huesped(db, huesped_id)
+    _auditar(db, usuario, "DELETE", huesped_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

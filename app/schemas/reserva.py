@@ -95,6 +95,30 @@ class CheckOutRead(ReservaRead):
         return float(value)
 
 
+class ReservaConSaldo(ReservaRead):
+    """Reserva con lo que falta por cobrar en su cuenta."""
+
+    saldo_pendiente: Decimal = Field(
+        description="Total de la cuenta menos lo ya pagado"
+    )
+
+    @field_serializer("saldo_pendiente", when_used="json")
+    def serialize_saldo(self, value: Decimal) -> float:
+        return float(value)
+
+
+class MovimientosRead(CamelCaseSchema):
+    """Trabajo pendiente de recepcion para un dia."""
+
+    fecha: date
+    llegadas: list[ReservaConSaldo] = Field(
+        description="PENDIENTE o CONFIRMADA con entrada hasta la fecha y vigentes"
+    )
+    salidas: list[ReservaConSaldo] = Field(
+        description="Alojados cuya salida es en la fecha o ya vencio"
+    )
+
+
 class ReservaFiltros(CamelCaseSchema):
     pagina: int = 1
     tamano: int = 20
@@ -103,6 +127,7 @@ class ReservaFiltros(CamelCaseSchema):
     huesped_id: int | None = None
     desde: date | None = None
     hasta: date | None = None
+    q: str | None = None
 
 
 ReservaPagina = Pagina[ReservaRead]

@@ -56,7 +56,7 @@ def rotar_refresh_token(db: Session, token: str) -> tuple[Usuario, str]:
     Presentar un token ya revocado se trata como robo de credenciales: se
     revoca la familia completa y la sesion muere.
     """
-    registro = _buscar(db, token)
+    registro = _buscar(db, token, bloquear=True)
     if registro is None:
         raise RefreshTokenInvalidoError()
 
@@ -72,7 +72,7 @@ def rotar_refresh_token(db: Session, token: str) -> tuple[Usuario, str]:
         raise RefreshTokenInvalidoError("Refresh token expirado")
 
     usuario = db.get(Usuario, registro.usuario_id)
-    if usuario is None:
+    if usuario is None or not usuario.activo:
         raise RefreshTokenInvalidoError()
 
     nuevo_token = emitir_refresh_token(db, usuario, familia_id=registro.familia_id)
@@ -130,9 +130,15 @@ def limpiar_vencidos(db: Session) -> int:
     return len(vencidos)
 
 
-def _buscar(db: Session, token: str) -> RefreshToken | None:
-    return db.scalar(
-        select(RefreshToken).where(RefreshToken.token_hash == hash_refresh_token(token))
+def _buscar(
+    db: Session, token: str, *, bloquear: bool = False
+) -> RefreshToken | None:
+    """Busca el token; con `bloquear` fija la fila para rotarla una sola vez."""
+    consulta = select(RefreshToken).where(
+        RefreshToken.token_hash == hash_refresh_token(token)
     )
+    if bloquear:
+        consulta = consulta.with_for_update()
+    return db.scalar(consulta)
 
 

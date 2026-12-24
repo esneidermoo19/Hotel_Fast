@@ -10,10 +10,11 @@ from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.busqueda import CARACTER_ESCAPE, patron_contiene
 from app.core.errors import (
     ConflictoError,
     NoEncontradoError,
@@ -37,16 +38,19 @@ from app.schemas.reserva import (
     CheckOutRead,
     ExtenderReservaRequest,
     HabitacionResumen,
+    MovimientosRead,
+    ReservaConSaldo,
     ReservaCreate,
     ReservaFiltros,
     ReservaRead,
     ReservaUpdate,
 )
-from app.services import auditoria_service, cuenta_service
+from app.services import auditoria_service, cuenta_service, huesped_service
 
 PATRON_CODIGO = re.compile(r"^RES-(\d{4})-(\d+)$")
 MAX_INTENTOS_CODIGO = 5
 ANCHO_SECUENCIAL = 6
+MAX_DIAS_CALENDARIO = 62
 
 # Estados que ocupan el rango de la reserva: coinciden con el WHERE de la
 # restriccion ex_reservas_solapamiento. CHECK_OUT, CANCELADA y NO_SHOW no bloquean.
@@ -209,6 +213,16 @@ class CodigoReservaNoDisponibleError(ConflictoError):
     def __init__(self) -> None:
         super().__init__(
             "No se pudo generar un codigo de reserva unico, intente de nuevo"
+        )
+
+
+class RangoCalendarioExcedidoError(ValidacionError):
+    codigo = "RANGO_CALENDARIO_EXCEDIDO"
+
+    def __init__(self) -> None:
+        super().__init__(
+            f"El calendario admite como maximo {MAX_DIAS_CALENDARIO} dias",
+            errors=[],
         )
 
 
@@ -440,8 +454,13 @@ def consultar_disponibilidad(
     salida: date,
     huespedes: int = 1,
     tipo: TipoHabitacion | None = None,
+    excluir_reserva_id: int | None = None,
 ) -> list[HabitacionResumen]:
-    """Habitaciones activas libres para el rango semiabierto [entrada, salida)."""
+    """Habitaciones activas libres para el rango semiabierto [entrada, salida).
+
+    `excluir_reserva_id` ignora esa reserva, para que al editarla su propia
+    habitacion siga apareciendo como libre.
+    """
     if salida <= entrada:
         raise RangoFechasInvalidoError
 
@@ -454,6 +473,8 @@ def consultar_disponibilidad(
         )
         .distinct()
     )
+    if excluir_reserva_id is not None:
+        ocupadas = ocupadas.where(Reserva.id != excluir_reserva_id)
     consulta = (
         select(Habitacion)
         .where(
@@ -595,6 +616,19 @@ def listar_reservas(db: Session, filtros: ReservaFiltros) -> tuple[list[ReservaR
         consulta = consulta.where(Reserva.fecha_entrada >= filtros.desde)
     if filtros.hasta is not None:
         consulta = consulta.where(Reserva.fecha_entrada <= filtros.hasta)
+    if filtros.q and filtros.q.strip():
+        consulta = consulta.where(
+            or_(
+                Reserva.codigo.ilike(
+                    patron_contiene(filtros.q), escape=CARACTER_ESCAPE
+                ),
+                Reserva.huesped_id.in_(
+                    select(Huesped.id).where(
+                        *huesped_service.condiciones_de_texto(filtros.q)
+                    )
+                ),
+            )
+        )
 
     total = db.scalar(select(func.count()).select_from(consulta.subquery())) or 0
     reservas = list(
@@ -607,6 +641,68 @@ def listar_reservas(db: Session, filtros: ReservaFiltros) -> tuple[list[ReservaR
         ).all()
     )
     return _armar_lecturas(db, reservas), total
+
+
+def reservas_del_calendario(db: Session, desde: date, hasta: date) -> list[ReservaRead]:
+    """Reservas que ocupan alguna noche del rango cerrado [desde, hasta].
+
+    Incluye las finalizadas para poder leer el pasado; canceladas y no-show no
+    ocupan habitacion y quedan fuera. El rango esta acotado porque la respuesta
+    no se pagina.
+    """
+    if desde > hasta:
+        raise RangoDeFiltrosInvalidoError
+    if (hasta - desde).days >= MAX_DIAS_CALENDARIO:
+        raise RangoCalendarioExcedidoError
+    reservas = db.scalars(
+        select(Reserva)
+        .where(
+            Reserva.estado.in_((*ESTADOS_QUE_BLOQUEAN, EstadoReserva.CHECK_OUT)),
+            Reserva.fecha_entrada <= hasta,
+            Reserva.fecha_salida > desde,
+        )
+        .order_by(Reserva.fecha_entrada, Reserva.id)
+    ).all()
+    return _armar_lecturas(db, list(reservas))
+
+
+def movimientos_del_dia(db: Session, fecha: date) -> MovimientosRead:
+    """Llegadas y salidas que recepcion tiene pendientes en `fecha`.
+
+    - Llegadas: PENDIENTE o CONFIRMADA cuya entrada ya llego y cuya estancia no
+      ha vencido, para que una llegada atrasada no desaparezca del tablero.
+    - Salidas: alojados cuya salida es hoy o ya paso.
+    """
+    llegadas = db.scalars(
+        select(Reserva)
+        .where(
+            Reserva.estado.in_(ESTADOS_EDITABLES),
+            Reserva.fecha_entrada <= fecha,
+            Reserva.fecha_salida > fecha,
+        )
+        .order_by(Reserva.fecha_entrada, Reserva.id)
+    ).all()
+    salidas = db.scalars(
+        select(Reserva)
+        .where(
+            Reserva.estado == EstadoReserva.CHECK_IN,
+            Reserva.fecha_salida <= fecha,
+        )
+        .order_by(Reserva.fecha_salida, Reserva.id)
+    ).all()
+    lecturas = _armar_lecturas(db, [*llegadas, *salidas])
+    saldos = cuenta_service.saldos_pendientes(
+        db, reserva_ids=[lectura.id for lectura in lecturas]
+    )
+    con_saldo = [
+        ReservaConSaldo(**lectura.model_dump(), saldo_pendiente=saldos[lectura.id])
+        for lectura in lecturas
+    ]
+    return MovimientosRead(
+        fecha=fecha,
+        llegadas=con_saldo[: len(llegadas)],
+        salidas=con_saldo[len(llegadas) :],
+    )
 
 
 def obtener_reserva(db: Session, reserva_id: int) -> ReservaRead:

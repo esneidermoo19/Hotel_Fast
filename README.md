@@ -37,7 +37,8 @@ cada despliegue sin duplicar filas ni archivos.
 
 ### Recuperar o cambiar una contraseña
 
-No existe recuperación por correo. Si olvidaste la contraseña, restablécela
+No existe recuperación por correo. Un administrador puede restablecer la de otra
+cuenta desde la pantalla Usuarios. Si olvidaste la contraseña, restablécela
 desde la raíz (la nueva contraseña se pide de forma interactiva y no se imprime):
 
 ```powershell
@@ -86,7 +87,7 @@ Cada rotación emite un refresh token nuevo e invalida el anterior. Presentar un
 
 `/api/usuarios` es exclusivo de `ADMIN` (crear, editar, desactivar, reactivar, eliminar). Un usuario desactivado no puede iniciar sesión y sus sesiones abiertas se revocan de inmediato. No se puede desactivar ni degradar al último administrador activo, ni modificar la propia cuenta desde esa pantalla.
 
-`POST /api/auth/cambiar-password` permite a cualquier usuario autenticado cambiar su propia contraseña; al hacerlo se revocan el resto de sus sesiones. Exige contraseña actual y una nueva que cumpla la regla de fortaleza (mínimo 8 caracteres, al menos una letra y un número).
+`POST /api/auth/cambiar-password` permite a cualquier usuario autenticado cambiar su propia contraseña; al hacerlo se revocan el resto de sus sesiones. Exige contraseña actual y una nueva que cumpla la regla de fortaleza (mínimo 12 caracteres, al menos una letra y un número).
 
 `GET /api/catalogos` devuelve los valores admitidos por el backend —roles, tipos y estados de habitación, estados de reserva, métodos de pago, tipos de consumo y tipos de documento— para que el frontend no los duplique. Requiere autenticación, no rol `ADMIN`.
 
@@ -110,7 +111,7 @@ Códigos en uso: `VALIDACION`, `NO_AUTORIZADO`, `TOKEN_INVALIDO`, `REFRESH_TOKEN
 
 ## Límite de intentos
 
-`POST /api/auth/login` y `POST /api/auth/refresh` aceptan como máximo `LOGIN_RATE_LIMIT` intentos por minuto y IP (por defecto `5/minute`). Al superarlo responden 429 con `code: DEMASIADAS_SOLICITUDES`.
+`POST /api/auth/login` acepta como máximo `LOGIN_RATE_LIMIT_PER_MINUTE` intentos por minuto e IP (por defecto 5) y `POST /api/auth/refresh`, `REFRESH_RATE_LIMIT_PER_MINUTE` (por defecto 60, porque toda la recepción comparte IP). Al superarlo responden 429 con `code: DEMASIADAS_SOLICITUDES`.
 
 Crea una habitación y cambia su estado usando el token:
 

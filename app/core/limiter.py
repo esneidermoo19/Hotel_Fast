@@ -26,6 +26,16 @@ def limite_login() -> str:
     return f"{settings.login_rate_limit_per_minute}/minute"
 
 
+def limite_refresh() -> str:
+    """Limite propio del refresh.
+
+    Es mas holgado que el del login porque todos los equipos de recepcion
+    comparten IP y cada recarga de pagina renueva la sesion. El token es
+    aleatorio de 256 bits, asi que no es atacable por fuerza bruta.
+    """
+    return f"{settings.refresh_rate_limit_per_minute}/minute"
+
+
 def registrar_limiter(app) -> None:  # type: ignore[no-untyped-def]
     """Conecta slowapi a la app y traduce el 429 al sobre de error."""
 
