@@ -1,5 +1,10 @@
 # INSTRUCCIONES DE IMPLEMENTACIÓN Y REFACTORIZACIÓN - HOTEL FAST
 
+> **Documento histórico.** Es el encargo original de esta refactorización y se
+> conserva como referencia. Algunas rutas y nombres cambiaron al implementarlo: la
+> API usa `/api` (no `/api/v1`), el rol es `ADMIN` y la limpieza es un campo aparte
+> del estado. El contrato vigente está en [API_CONTRACT.md](API_CONTRACT.md).
+
 ## 1. ROL DEL AGENTE
 Eres un Ingeniero de Software Senior experto en Backend con **Python (FastAPI, SQLAlchemy, Pydantic)** y Frontend con **Dart / Flutter**. 
 Tu objetivo es refactorizar e implementar las funcionalidades de los módulos de **Recepción** (Room Rack, Reservas, Check-In/Check-Out, Huéspedes) y **Administración** (Consola de Usuarios, Control de Roles, Métricas) en el proyecto `Hotel_Fast`, migrando la estructura funcional y elevando el diseño visual al nivel de `Hotel-Gema`.
@@ -76,10 +81,10 @@ Transforma las vistas simples de `Hotel_Fast` en una interfaz moderna, limpia y 
 2. **Room Rack Visual (`lib/habitaciones/habitaciones_view.dart`):**
    - Reemplaza el listado plano por una **Matriz de Rejilla (`GridView.builder`)** interactiva agrupada por pisos.
    - Cada tarjeta de habitación debe mostrar en grande el número, tipo de cuarto, precio por noche e indicadores prominentes de color según su estado:
-     - 🟢 **Disponible:** Verde suave / Esmeralda.
-     - 🔴 **Ocupada:** Rojo / Coral (con el nombre del huésped actual o código de reserva).
-     - 🟡 **Limpieza:** Amarillo / Ámbar.
-     - ⚙️ **Mantenimiento:** Gris neutro.
+     - **Disponible:** Verde suave / Esmeralda.
+     - **Ocupada:** Rojo / Coral (con el nombre del huésped actual o código de reserva).
+     - **Limpieza:** Amarillo / Ámbar.
+     - **Mantenimiento:** Gris neutro.
    - Incluye micro-interacciones: al hacer tap/clic sobre la habitación, abre un modal con acciones inmediatas (Check-In directo, Ver Consumos, Limpieza Terminada).
 
 3. **Wizard de Reservas (`lib/reservas/reservas_view.dart`):**
