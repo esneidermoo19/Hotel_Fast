@@ -1,62 +1,63 @@
 # Hotel Front
 
-Cliente de Hotel Fast hecho con Flutter. La plataforma principal es Web; el
-mismo código está preparado para Android y Windows. Consume la API de este
-repositorio.
+**English** | [Español](README.es.md)
 
-## Puesta en marcha
+Hotel Fast client built with Flutter. Web is the main platform; the same code is
+prepared for Android and Windows. It uses the API in this repository.
 
-Necesitas Flutter 3.47.6 (la versión que usa CI) y la API en
-`http://localhost:8000`. Para iniciarla, sigue el [README principal](../README.md).
+## Getting started
+
+You need Flutter 3.47.6 (the version used by CI) and the API at
+`http://localhost:8000`. To start it, follow the [main README](../README.md).
 
 ```bash
 flutter pub get
 flutter run -d chrome
 ```
 
-## Configuración
+## Configuration
 
-Los valores se fijan al compilar con `--dart-define`:
+Values are fixed at build time with `--dart-define`:
 
-| Variable | Por defecto | Uso |
+| Variable | Default | Use |
 | --- | --- | --- |
-| `API_BASE_URL` | `http://localhost:8000` | Dirección de la API |
-| `ALLOW_INSECURE_HTTP` | `false` | Permite HTTP en modo release. Solo para pruebas locales |
+| `API_BASE_URL` | `http://localhost:8000` | API address |
+| `ALLOW_INSECURE_HTTP` | `false` | Allows HTTP in release mode. For local testing only |
 
-En modo release la dirección debe ser HTTPS:
+In release mode the address must be HTTPS:
 
 ```bash
 flutter build web --release --dart-define=API_BASE_URL=https://api.ejemplo.com
 ```
 
-En el emulador de Android, `localhost` es el propio emulador; usa
+In the Android emulator, `localhost` is the emulator itself; use
 `http://10.0.2.2:8000`.
 
-## Módulos
+## Modules
 
-Panel, Habitaciones, Huéspedes y Reservas (con la cuenta de cada una) para todos
-los usuarios. Usuarios y Auditoría, solo para `ADMIN`.
+Dashboard, Rooms, Guests and Reservations (with each one's account) for all
+users. Users and Audit log, only for `ADMIN`.
 
-El calendario, los reportes, la anulación de consumos y pagos, el cambio de
-contraseña y su restablecimiento están disponibles en
-[hotel_web](../hotel_web/README.md), pero no en este cliente.
+The calendar, reports, voiding charges and payments, changing your password and
+resetting another user's password are available in
+[hotel_web](../hotel_web/README.md), but not in this client.
 
-## Estructura
+## Structure
 
 ```
 lib/
-  config/     dirección de la API y opciones de compilación
-  core/       cliente HTTP, errores y renovación de sesión
-  auth/       inicio y estado de la sesión
-  screens/    inicio de sesión y estructura principal
-  shared/     modelos y utilidades comunes
-  theme/      tema visual
-  widgets/    componentes reutilizables
-  <módulo>/   modelos, servicio y vista de cada módulo
-test/         pruebas, con la misma organización
+  config/     API address and build options
+  core/       HTTP client, errors and session refresh
+  auth/       sign-in and session state
+  screens/    sign-in and main layout
+  shared/     common models and utilities
+  theme/      visual theme
+  widgets/    reusable components
+  <module>/   models, service and view of each module
+test/         tests, organized the same way
 ```
 
-## Comprobaciones
+## Checks
 
 ```bash
 dart format lib test
@@ -64,14 +65,14 @@ flutter analyze
 flutter test
 ```
 
-## Limitación conocida
+## Known limitation
 
-El formulario de Usuarios acepta contraseñas desde 8 caracteres, pero la API
-exige 12. Con una de 8 a 11, el servidor responde con un error de validación.
+The Users form accepts passwords from 8 characters, but the API requires 12.
+With one of 8 to 11, the server responds with a validation error.
 
-## Más información
+## More information
 
-- [Agents.md/agentes.md](Agents.md/agentes.md): reglas de trabajo.
-- [Historial de fases](../docs/FRONTEND_PLAN.md)
-- [Contrato de la API](../docs/API_CONTRACT.md)
-- [Despliegue](../docs/DESPLIEGUE.md#clientes-web)
+- [Agents.md/agentes.md](Agents.md/agentes.md): working rules (in Spanish).
+- [Phase history](../docs/FRONTEND_PLAN.md)
+- [API contract](../docs/API_CONTRACT.md)
+- [Deployment](../docs/DEPLOYMENT.md#web-clients)

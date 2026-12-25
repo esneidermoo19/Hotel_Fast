@@ -1,64 +1,66 @@
 # Hotel Web
 
-Cliente web de Hotel Fast para recepción y administración, hecho con React,
-TypeScript y Vite. Consume la API de este repositorio.
+**English** | [Español](README.es.md)
 
-## Puesta en marcha
+Hotel Fast web client for front desk and administration, built with React,
+TypeScript and Vite. It uses the API in this repository.
 
-Necesitas Node.js 24 (mínimo 22.12) y la API en `http://localhost:8000`. Para
-iniciarla, sigue el [README principal](../README.md).
+## Getting started
+
+You need Node.js 24 (22.12 at minimum) and the API at `http://localhost:8000`.
+To start it, follow the [main README](../README.md).
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Abre `http://localhost:5173`.
+Open `http://localhost:5173`.
 
-## Configuración
+## Configuration
 
-`VITE_API_URL` define la dirección de la API. Si no existe, se usa
-`http://localhost:8000`, así que en local no necesitas un `.env`.
+`VITE_API_URL` sets the API address. If it does not exist,
+`http://localhost:8000` is used, so you do not need a `.env` locally.
 
-`.env.example` apunta a la API publicada: si lo copias a `.env`, cambia el valor
-para no trabajar contra datos reales. La variable se lee al compilar, por lo que
-cambiarla exige reiniciar `npm run dev` o volver a construir.
+`.env.example` points to the published API: if you copy it to `.env`, change the
+value to avoid working against real data. The variable is read at build time, so
+changing it requires restarting `npm run dev` or building again.
 
-## Pantallas
+## Screens
 
-| Ruta | Pantalla | Acceso |
+| Route | Screen | Access |
 | --- | --- | --- |
-| `/login` | Inicio de sesión | Público |
-| `/` | Hoy: tablero de llaves, llegadas y salidas | Todos |
-| `/calendario` | Ocupación por habitación y día | Todos |
-| `/reservas` | Listado y búsqueda de reservas | Todos |
-| `/reservas/nueva` | Nueva reserva | Todos |
-| `/reservas/:id` | Ficha, acciones y cuenta de la reserva | Todos |
-| `/reservas/:id/editar` | Edición de la reserva | Todos |
-| `/habitaciones` | Habitaciones, limpieza y fotos | Todos; crear, editar y eliminar solo `ADMIN` |
-| `/huespedes` | Huéspedes y su historial | Todos; eliminar solo `ADMIN` |
-| `/reportes` | Ingresos, ocupación y consumos | `ADMIN` |
-| `/usuarios` | Cuentas y contraseñas | `ADMIN` |
-| `/auditoria` | Registro de actividad | `ADMIN` |
+| `/login` | Sign-in | Public |
+| `/` | Today: key board, arrivals and departures | Everyone |
+| `/calendario` | Occupancy by room and day | Everyone |
+| `/reservas` | Reservation list and search | Everyone |
+| `/reservas/nueva` | New reservation | Everyone |
+| `/reservas/:id` | Reservation details, actions and account | Everyone |
+| `/reservas/:id/editar` | Edit reservation | Everyone |
+| `/habitaciones` | Rooms, housekeeping and photos | Everyone; only `ADMIN` can create, edit and delete |
+| `/huespedes` | Guests and their history | Everyone; only `ADMIN` can delete |
+| `/reportes` | Revenue, occupancy and charges | `ADMIN` |
+| `/usuarios` | Accounts and passwords | `ADMIN` |
+| `/auditoria` | Activity log | `ADMIN` |
 
-Los horarios del personal existen en la API, pero aún no tienen pantalla.
+Staff schedules exist in the API but do not have a screen yet.
 
-## Comandos
+## Commands
 
-| Comando | Qué hace |
+| Command | What it does |
 | --- | --- |
-| `npm run dev` | Servidor de desarrollo |
-| `npm run lint` | Revisa el estilo del código |
-| `npm run typecheck` | Comprueba los tipos |
-| `npm test` | Ejecuta las pruebas |
-| `npm run build` | Compila en `dist/` |
-| `npm run preview` | Sirve la versión compilada |
-| `npm run api:types` | Regenera `src/api/schema.d.ts` desde la API |
+| `npm run dev` | Development server |
+| `npm run lint` | Checks code style |
+| `npm run typecheck` | Checks types |
+| `npm test` | Runs the tests |
+| `npm run build` | Builds into `dist/` |
+| `npm run preview` | Serves the built version |
+| `npm run api:types` | Regenerates `src/api/schema.d.ts` from the API |
 
-`api:types` necesita las dependencias de Python del backend.
+`api:types` needs the backend's Python dependencies.
 
-## Más información
+## More information
 
-- [AGENTS.md](AGENTS.md): estructura, convenciones y sistema de diseño.
-- [Contrato de la API](../docs/API_CONTRACT.md)
-- [Despliegue](../docs/DESPLIEGUE.md#clientes-web)
+- [AGENTS.md](AGENTS.md): structure, conventions and design system (in Spanish).
+- [API contract](../docs/API_CONTRACT.md)
+- [Deployment](../docs/DEPLOYMENT.md#web-clients)

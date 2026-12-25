@@ -1,460 +1,462 @@
-# Plan de desarrollo del frontend - Hotel Fast (Flutter)
+# Frontend development plan - Hotel Fast (Flutter)
 
-> **Historial del cliente Flutter** (revisado el 2026-12-25). Las cifras de pruebas
-> son las de cada entrega. Desde entonces la API agrego calendario, movimientos del
-> dia, reportes, horarios y restablecimiento de contrasenas. El cliente
-> [`hotel_web`](../hotel_web/README.md) ya usa todo eso, salvo horarios; Flutter no.
-> Estado actual de cada cliente: [README](../README.md).
+**English** | [Español](FRONTEND_PLAN.es.md)
 
-Proyecto: `hotel_front` (Flutter y Dart; primera plataforma Web, luego Android y
-Windows). Este plan se apoya unicamente en los endpoints confirmados en
-`docs/API_CONTRACT.md`. No se planifica funcionalidad que el backend no exponga.
+> **History of the Flutter client** (reviewed on 2026-12-25). Test counts are those
+> of each delivery. Since then the API has added a calendar, the day's movements,
+> reports, schedules and password reset. The [`hotel_web`](../hotel_web/README.md)
+> client already uses all of that except schedules; Flutter does not.
+> Current state of each client: [README](../README.md).
 
-Estado al cierre: **Fases 0 a 7 completadas**, mas el endurecimiento de seguridad. Login, sesion
-con guardas por rol, shell, dashboard, catalogos cacheados y los modulos de
-Habitaciones, Huespedes, Reservas (ciclo de vida completo), Cuenta de reserva
-(consumos, pagos y saldo), Usuarios y Auditoria (solo ADMIN), todo en Material 3
-sin librerias de UI. Build Web verificado (`flutter build web`). Ver el resumen
-de cierre al final de este documento.
+Project: `hotel_front` (Flutter and Dart; Web is the first platform, then Android and
+Windows). This plan relies only on the endpoints confirmed in
+`docs/API_CONTRACT.md`. No functionality is planned that the backend does not expose.
 
----
-
-## Principios (reglas de `hotel_front/Agents.md`)
-
-- Separar presentacion / estado / modelos / servicios HTTP; no concentrar todo en
-  `main.dart`.
-- Centralizar la configuracion de la API y el manejo de errores HTTP.
-- No duplicar reglas de negocio del backend (transiciones de estado, permisos,
-  validaciones de negocio). El backend es la autoridad.
-- Interfaz en espanol; diseno responsive (navegacion lateral en escritorio).
-- Sin secretos en el codigo; URL base configurable por entorno/compilacion.
-- Compatibilidad Web, Android y Windows; no tocar plataformas nativas salvo necesidad.
+State at closing: **Phases 0 to 7 completed**, plus the security hardening. Login,
+session with role guards, shell, dashboard, cached catalogs and the modules for
+Rooms, Guests, Reservations (complete life cycle), Reservation account (charges,
+payments and balance), Users and Audit log (ADMIN only), all in Material 3 without
+UI libraries. Web build verified (`flutter build web`). See the closing summary at
+the end of this document.
 
 ---
 
-## Fase 0 - Fundaciones tecnicas (COMPLETADA)
+## Principles (rules from `hotel_front/Agents.md`)
 
-**Objetivo**: base del proyecto sin pantallas de negocio.
-
-Entregado:
-
-- **Estructura** en `lib/`: `config/`, `core/network/`, `shared/models/`,
-  `shared/utils/` (las carpetas `screens/`, `widgets/`, `providers/`, `routes/`,
-  `services/` quedan reservadas para fases posteriores).
-- **Configuracion** (`lib/config/app_config.dart`): URL base por `--dart-define`
-  (`API_BASE_URL`), valor por defecto `http://localhost:8000` para desarrollo,
-  timeout configurable y resolucion segura de rutas y query params.
-- **Cliente HTTP** (`lib/core/network/api_client.dart`): envuelve `package:http`,
-  metodos `get/post/put/patch/delete`, timeout, decodificacion UTF-8, y conversion
-  de toda falla a `ApiException`. Sin gestion de tokens (Fase 1).
-- **Errores** (`lib/core/network/`): `ApiException`, `ErrorCampo`,
-  `CodigosError` y `ErrorMapper`, que interpreta el sobre
-  `{ detail, code, errors[] }` usando `code` como referencia estable. Contempla
-  409 `CONFLICTO`/`REGLA_NEGOCIO` y 422 `VALIDACION` con detalle por campo,
-  ademas de errores de red y tiempo de espera.
-- **Compartidos** (`lib/shared/`): `Pagina<T>` (`{items,total,pagina,tamano}`) y
-  utilidades `lectura_json.dart` (camelCase defensivo), `fecha_hora.dart`
-  (`YYYY-MM-DD` e ISO-8601 tratando la falta de offset como UTC) y `moneda.dart`
-  (lectura y formato de importes COP).
-- **Pruebas** (`test/`): 54 pruebas unitarias de configuracion, serializacion,
-  mapeo de errores y cliente HTTP con `MockClient` (sin servidor activo). Se
-  elimino `test/widget_test.dart`, la plantilla del contador que referenciaba un
-  `MyApp` inexistente.
-
-**Criterio de cierre cumplido**: `dart format`, `flutter analyze` (sin issues) y
-`flutter test` (54/54) en verde.
-
-Pendiente para fases siguientes: widgets de estado (carga/vacio/error/exito), tema,
-inyeccion de dependencias y almacenamiento/renovacion de tokens (Fase 1).
+- Separate presentation / state / models / HTTP services; do not concentrate
+  everything in `main.dart`.
+- Centralize API configuration and HTTP error handling.
+- Do not duplicate backend business rules (status transitions, permissions,
+  business validations). The backend is the authority.
+- Interface in Spanish; responsive design (side navigation on desktop).
+- No secrets in the code; base URL configurable per environment/build.
+- Web, Android and Windows compatibility; do not touch native platforms unless necessary.
 
 ---
 
-## Fase 1 - Autenticacion y sesion (COMPLETADA la capa de datos)
+## Phase 0 - Technical foundations (COMPLETED)
+
+**Goal**: project base without business screens.
+
+Delivered:
+
+- **Structure** in `lib/`: `config/`, `core/network/`, `shared/models/`,
+  `shared/utils/` (the folders `screens/`, `widgets/`, `providers/`, `routes/`,
+  `services/` are reserved for later phases).
+- **Configuration** (`lib/config/app_config.dart`): base URL through `--dart-define`
+  (`API_BASE_URL`), default value `http://localhost:8000` for development,
+  configurable timeout and safe resolution of paths and query params.
+- **HTTP client** (`lib/core/network/api_client.dart`): wraps `package:http`,
+  `get/post/put/patch/delete` methods, timeout, UTF-8 decoding, and conversion of
+  every failure to `ApiException`. No token handling (Phase 1).
+- **Errors** (`lib/core/network/`): `ApiException`, `ErrorCampo`,
+  `CodigosError` and `ErrorMapper`, which interprets the envelope
+  `{ detail, code, errors[] }` using `code` as the stable reference. Covers
+  409 `CONFLICTO`/`REGLA_NEGOCIO` and 422 `VALIDACION` with per-field detail,
+  as well as network errors and timeouts.
+- **Shared** (`lib/shared/`): `Pagina<T>` (`{items,total,pagina,tamano}`) and the
+  utilities `lectura_json.dart` (defensive camelCase), `fecha_hora.dart`
+  (`YYYY-MM-DD` and ISO-8601, treating a missing offset as UTC) and `moneda.dart`
+  (reading and formatting COP amounts).
+- **Tests** (`test/`): 54 unit tests of configuration, serialization, error
+  mapping and HTTP client with `MockClient` (no active server).
+  `test/widget_test.dart` was removed: it was the counter template and referenced a
+  nonexistent `MyApp`.
+
+**Closing criterion met**: `dart format`, `flutter analyze` (no issues) and
+`flutter test` (54/54) passing.
+
+Pending for later phases: state widgets (loading/empty/error/success), theme,
+dependency injection and token storage/refresh (Phase 1).
+
+---
+
+## Phase 1 - Authentication and session (data layer COMPLETED)
 
 **Endpoints**: `POST /api/auth/login`, `POST /api/auth/refresh`,
 `POST /api/auth/logout`, `POST /api/auth/me`.
 
-Entregado (sin pantallas):
+Delivered (without screens):
 
-- **Modelos** (`lib/auth/models/`): `LoginRequest`, `AuthTokenResponse`
-  (`token`/`refreshToken`/`tokenType`/`expiresIn`) y `Usuario`.
-- **Persistencia** (`lib/auth/auth_storage.dart`): guarda/lee/borra los tokens con
-  `shared_preferences` (Web, Android, Windows). En Web el respaldo es
-  `localStorage`; riesgo aceptado en esta fase (access de vida corta + refresh
-  rotativo). Evaluar almacenamiento seguro por plataforma antes de produccion.
-- **Servicio** (`lib/auth/auth_service.dart`): `iniciarSesion`, `usuarioActual`,
-  `cerrarSesion` (best-effort: limpia la sesion local aunque el servidor falle),
-  `refrescar` y `restaurarSesion`. Persiste siempre el **ultimo** `refreshToken`
-  recibido (rotacion del backend).
-- **Interceptor** (`lib/core/network/`): `ApiClient` adjunta
-  `Authorization: Bearer`, y ante un 401 renueva una vez y reintenta; si la
-  renovacion falla, limpia la sesion y relanza el 401. El refresco es
-  *single-flight* para no presentar el mismo refresh token dos veces (lo que
-  revocaria la familia completa).
-- **Pruebas** (`test/auth/`, `test/core/network/api_client_auth_test.dart`): 14
-  pruebas del flujo de login, persistencia, rotacion, logout e interceptor con
-  `MockClient` y `SharedPreferences` en memoria.
+- **Models** (`lib/auth/models/`): `LoginRequest`, `AuthTokenResponse`
+  (`token`/`refreshToken`/`tokenType`/`expiresIn`) and `Usuario`.
+- **Persistence** (`lib/auth/auth_storage.dart`): saves/reads/deletes the tokens with
+  `shared_preferences` (Web, Android, Windows). On Web the backing store is
+  `localStorage`; risk accepted in this phase (short-lived access token + rotating
+  refresh token). Evaluate per-platform secure storage before production.
+- **Service** (`lib/auth/auth_service.dart`): `iniciarSesion`, `usuarioActual`,
+  `cerrarSesion` (best-effort: clears the local session even if the server fails),
+  `refrescar` and `restaurarSesion`. Always persists the **last** `refreshToken`
+  received (backend rotation).
+- **Interceptor** (`lib/core/network/`): `ApiClient` attaches
+  `Authorization: Bearer`, and on a 401 refreshes once and retries; if the refresh
+  fails, it clears the session and rethrows the 401. The refresh is
+  *single-flight* so the same refresh token is not presented twice (which would
+  revoke the whole family).
+- **Tests** (`test/auth/`, `test/core/network/api_client_auth_test.dart`): 14
+  tests of the login flow, persistence, rotation, logout and interceptor with
+  `MockClient` and in-memory `SharedPreferences`.
 
-**Pendiente de la Fase 1** (UI): pantalla de login, guardas de ruta por rol
-(`ADMIN`/`RECEPCION`), manejo visible de 429 y pantalla de cambio de contrasena.
-Se posponen a la fase de UI (junto con el shell de la Fase 2).
+**Pending from Phase 1** (UI): login screen, route guards by role
+(`ADMIN`/`RECEPCION`), visible 429 handling and password change screen.
+Postponed to the UI phase (together with the Phase 2 shell).
 
-**Criterio de cierre**: capa de datos y renovacion cubiertas por pruebas (68/68);
-la verificacion contra la API real y las pantallas quedan para la fase de UI.
+**Closing criterion**: data layer and refresh covered by tests (68/68);
+verification against the real API and the screens are left for the UI phase.
 
 ---
 
-## Fase 2 - Login, estado de sesion y shell (COMPLETADA)
+## Phase 2 - Login, session state and shell (COMPLETED)
 
-**Endpoints usados**: `POST /api/auth/login`, `GET /api/auth/me`,
-`POST /api/auth/logout`, `POST /api/auth/refresh` (via interceptor).
+**Endpoints used**: `POST /api/auth/login`, `GET /api/auth/me`,
+`POST /api/auth/logout`, `POST /api/auth/refresh` (through the interceptor).
 
-Entregado:
+Delivered:
 
-- **Estado global** (`lib/auth/auth_controller.dart`, `lib/auth/auth_scope.dart`):
-  `AuthController` ([ChangeNotifier] nativo, sin paquetes de estado) con
-  `EstadoAuth` (`cargando` / `sinSesion` / `autenticado`), expuesto por
-  `AuthScope` ([InheritedNotifier]). `restaurar()` valida la sesion persistida
-  con `/me`; un refresco fallido devuelve la app al login (hook `alExpirar`).
-- **Login** (`lib/screens/login_screen.dart`): formulario responsivo (usuario o
-  correo + contrasena con mostrar/ocultar), estados de carga, error de
-  credenciales (401), validacion (422) y rate limit (429). Detecta `@` para
-  enviar `email` o `username`.
+- **Global state** (`lib/auth/auth_controller.dart`, `lib/auth/auth_scope.dart`):
+  `AuthController` (native [ChangeNotifier], no state packages) with
+  `EstadoAuth` (`cargando` / `sinSesion` / `autenticado`), exposed by
+  `AuthScope` ([InheritedNotifier]). `restaurar()` validates the persisted session
+  with `/me`; a failed refresh returns the app to login (`alExpirar` hook).
+- **Login** (`lib/screens/login_screen.dart`): responsive form (username or
+  email + password with show/hide), loading states, credentials error
+  (401), validation (422) and rate limit (429). Detects `@` to send
+  `email` or `username`.
 - **Shell** (`lib/screens/shell_screen.dart`, `lib/screens/modulos.dart`):
-  `NavigationRail` en escritorio (>= 900 px, extendido >= 1200) y `Drawer` en
-  pantallas angostas; menu filtrado por rol (ADMIN ve Usuarios y Auditoria;
-  RECEPCION no), vista placeholder por modulo y logout con confirmacion.
-- **Arranque** (`lib/main.dart`, `lib/app.dart`): compone `ApiClient` +
-  `AuthService` + `AuthController` y decide entre carga, login y shell.
+  `NavigationRail` on desktop (>= 900 px, extended >= 1200) and `Drawer` on
+  narrow screens; menu filtered by role (ADMIN sees Users and Audit log;
+  RECEPCION does not), placeholder view per module and logout with confirmation.
+- **Startup** (`lib/main.dart`, `lib/app.dart`): composes `ApiClient` +
+  `AuthService` + `AuthController` and decides between loading, login and shell.
 
-Decisiones visuales: solo Material 3 nativo (sin librerias de UI), un acento azul
-(`ColorScheme.fromSeed`), layout centrado de ancho maximo 420 en login, y
-navegacion lateral adaptativa. "Ocultar un boton no autoriza": el backend sigue
-siendo la autoridad; la UI solo filtra lo visible.
+Visual decisions: native Material 3 only (no UI libraries), a blue accent
+(`ColorScheme.fromSeed`), centered layout with a maximum width of 420 on login, and
+adaptive side navigation. "Hiding a button does not authorize": the backend remains
+the authority; the UI only filters what is visible.
 
-**Pendiente de esta fase** (se difiere): dashboard con los indicadores
-(`GET /api/dashboard`) y carga de catalogos (`GET /api/catalogos`) para poblar
-desplegables. Endpoints confirmados en `docs/API_CONTRACT.md`; quedan para la
-siguiente entrega de UI.
+**Pending from this phase** (deferred): dashboard with the indicators
+(`GET /api/dashboard`) and loading of catalogs (`GET /api/catalogos`) to populate
+dropdowns. Endpoints confirmed in `docs/API_CONTRACT.md`; left for the next
+UI delivery.
 
-**Criterio de cierre**: `dart format`, `flutter analyze` (sin issues) y
-`flutter test` (79/79) en verde, con pruebas de controlador de sesion y widgets
-de login/shell.
+**Closing criterion**: `dart format`, `flutter analyze` (no issues) and
+`flutter test` (79/79) passing, with session controller and login/shell widget
+tests.
 
 ---
 
-## Fase 2b - Dashboard y catalogos (COMPLETADA)
+## Phase 2b - Dashboard and catalogs (COMPLETED)
 
 **Endpoints**: `GET /api/dashboard`, `GET /api/catalogos`.
 
-Entregado:
+Delivered:
 
-- **Catalogos** (`lib/catalogos/`): modelo `Catalogo` (`nombre`, `etiqueta`,
-  `valores[]`) y `CatalogosService` con cache en memoria y carga unica
-  (single-flight). Se precarga al entrar al shell (`ShellScreen`) y queda
-  disponible para futuras pantallas via `AppScope` con `obtener(nombre)` y
-  `valores(nombre)`, sin peticiones repetidas.
-- **Dashboard** (`lib/dashboard/`): modelo `DashboardResumen` (los 8
-  indicadores del contrato) y `DashboardService` para `GET /api/dashboard`.
-  `DashboardView` renderiza tarjetas de Material 3 (icono + valor + etiqueta)
-  en un `Wrap` responsivo, con estados de carga, error (con reintentar) y datos.
-- **Integracion**: el modulo `Panel` del shell muestra el dashboard; los
-  servicios se crean una vez en `HotelApp` y se exponen con `AppScope`
-  ([InheritedWidget] nativo). El resto de modulos conserva el placeholder.
-- **Pruebas** (`test/catalogos/`, `test/dashboard/`): 7 pruebas de parseo del
-  dashboard, cache de catalogos, concurrencia y estados de la vista con mocks.
+- **Catalogs** (`lib/catalogos/`): `Catalogo` model (`nombre`, `etiqueta`,
+  `valores[]`) and `CatalogosService` with in-memory cache and a single load
+  (single-flight). Preloaded on entering the shell (`ShellScreen`) and available
+  to future screens through `AppScope` with `obtener(nombre)` and
+  `valores(nombre)`, without repeated requests.
+- **Dashboard** (`lib/dashboard/`): `DashboardResumen` model (the contract's 8
+  indicators) and `DashboardService` for `GET /api/dashboard`.
+  `DashboardView` renders Material 3 cards (icon + value + label)
+  in a responsive `Wrap`, with loading, error (with retry) and data states.
+- **Integration**: the shell's `Panel` module shows the dashboard; services are
+  created once in `HotelApp` and exposed with `AppScope`
+  (native [InheritedWidget]). The other modules keep the placeholder.
+- **Tests** (`test/catalogos/`, `test/dashboard/`): 7 tests of dashboard
+  parsing, catalog cache, concurrency and view states with mocks.
 
-**Criterio de cierre cumplido**: `dart format`, `flutter analyze` (sin issues) y
-`flutter test` (86/86) en verde. Sin librerias de graficos: tarjetas numericas
-de Material.
+**Closing criterion met**: `dart format`, `flutter analyze` (no issues) and
+`flutter test` (86/86) passing. No chart libraries: numeric Material
+cards.
 
-Pendiente: formatos configurables de fecha/moneda en presentaciones futuras.
+Pending: configurable date/currency formats in future presentations.
 
 ---
 
-## Fase 3 - Habitaciones (COMPLETADA)
+## Phase 3 - Rooms (COMPLETED)
 
 **Endpoints**: `GET/POST/PUT/DELETE /api/habitaciones`,
 `PATCH .../estado`, `PATCH .../limpieza`.
 
-Entregado:
+Delivered:
 
-- **Modelos y servicio** (`lib/habitaciones/`): `Habitacion` (parseo de
-  `precioPorNoche` como numero COP) y `HabitacionPayload`; `HabitacionesService`
-  con `listar` (filtros `estado`/`tipo`/`limpieza`), `crear`, `actualizar`,
-  `cambiarEstado`, `cambiarLimpieza` y `eliminar`.
-- **Vista** (`habitaciones_view.dart`): tarjetas responsivas (Wrap de `Card`
-  M3), filtros por estado y tipo con `ChoiceChip` (valores desde los catalogos
-  precargados), accion rapida de estado/limpieza via `PopupMenuButton`,
-  formulario en dialogo para crear/editar (reutiliza catalogos) y eliminacion
-  con confirmacion. Solo `ADMIN` ve crear/editar/eliminar.
-- **Errores en UI**: SnackBar con `detail` del backend para 409
-  (`CONFLICTO`/`REGLA_NEGOCIO`) y 403; en el formulario se muestran los errores
-  por campo de 422 (`VALIDACION`).
-- **Pruebas** (`test/habitaciones/`): 9 pruebas del servicio (parseo, filtros,
-  metodos HTTP, propagacion de 409) y de la vista (listado, error+reintentar,
-  dialogo admin, restriccion RECEPCION).
+- **Models and service** (`lib/habitaciones/`): `Habitacion` (parsing
+  `precioPorNoche` as a COP number) and `HabitacionPayload`; `HabitacionesService`
+  with `listar` (filters `estado`/`tipo`/`limpieza`), `crear`, `actualizar`,
+  `cambiarEstado`, `cambiarLimpieza` and `eliminar`.
+- **View** (`habitaciones_view.dart`): responsive cards (Wrap of M3 `Card`),
+  status and type filters with `ChoiceChip` (values from the preloaded
+  catalogs), quick status/housekeeping action through `PopupMenuButton`,
+  dialog form to create/edit (reuses catalogs) and deletion
+  with confirmation. Only `ADMIN` sees create/edit/delete.
+- **Errors in the UI**: SnackBar with the backend's `detail` for 409
+  (`CONFLICTO`/`REGLA_NEGOCIO`) and 403; the form shows the per-field 422
+  errors (`VALIDACION`).
+- **Tests** (`test/habitaciones/`): 9 tests of the service (parsing, filters,
+  HTTP methods, 409 propagation) and the view (list, error+retry,
+  admin dialog, RECEPCION restriction).
 
-Decisiones de alcance: el backend **no pagina** habitaciones (arreglo completo) y
-**no ofrece busqueda por texto** en `GET /api/habitaciones`, por lo que no se
-invento paginacion ni buscador; solo los filtros confirmados.
+Scope decisions: the backend **does not paginate** rooms (complete array) and
+**does not offer text search** in `GET /api/habitaciones`, so no pagination or
+search box was invented; only the confirmed filters.
 
-**Criterio de cierre cumplido**: `dart format`, `flutter analyze` (sin issues) y
-`flutter test` (95/95) en verde.
+**Closing criterion met**: `dart format`, `flutter analyze` (no issues) and
+`flutter test` (95/95) passing.
 
 ---
 
-## Fase 4 - Huespedes (COMPLETADA)
+## Phase 4 - Guests (COMPLETED)
 
 **Endpoints**: `GET/POST/PUT/DELETE /api/huespedes`,
 `GET /api/huespedes/{id}`, `GET /api/huespedes/{id}/reservas`.
 
-Entregado:
+Delivered:
 
-- **Modelos y servicio** (`lib/huespedes/`): `Huesped` (con `nombreCompleto` y
-  `documento`) y `HuespedPayload`; `HuespedesService` con `listar` paginado
-  (`pagina`/`tamano`, `q`, `tipoDocumento`, `numeroDocumento`) usando la util
-  generica `Pagina<T>` de la Fase 0, mas `crear`, `actualizar` y `eliminar`.
-- **Vista** (`huespedes_view.dart`): listado paginado responsivo (tarjetas con
-  iniciales, nombre y documento), barra de busqueda por nombre o documento
-  (`q`), controles de paginacion previo/siguiente, detalle rapido en dialogo,
-  y formulario en dialogo para registrar/editar (validaciones por contrato:
-  documento 4-20 alfanumerico, telefono `\+?\d{7,15}`, correo y fecha de
-  nacimiento no futura; integra el catalogo `tipos_documento`). Eliminar solo
-  `ADMIN` y con confirmacion.
-- **Errores en UI**: en el formulario se muestran los del 409 (`CONFLICTO`,
-  documento duplicado) y 422 (`VALIDACION` por campo); el resto via SnackBar.
-- **Pruebas** (`test/huespedes/`): 9 pruebas del servicio (parseo de pagina,
-  query de busqueda, cuerpo de creacion, 409) y de la vista (listado, busqueda
-  que re-consulta, estado de error, dialogo admin, restriccion RECEPCION).
+- **Models and service** (`lib/huespedes/`): `Huesped` (with `nombreCompleto` and
+  `documento`) and `HuespedPayload`; `HuespedesService` with paginated `listar`
+  (`pagina`/`tamano`, `q`, `tipoDocumento`, `numeroDocumento`) using the
+  generic `Pagina<T>` utility from Phase 0, plus `crear`, `actualizar` and `eliminar`.
+- **View** (`huespedes_view.dart`): responsive paginated list (cards with
+  initials, name and document), search bar by name or document
+  (`q`), previous/next pagination controls, quick detail in a dialog,
+  and dialog form to register/edit (contract validations:
+  document 4-20 alphanumeric, phone `\+?\d{7,15}`, email and date of
+  birth not in the future; integrates the `tipos_documento` catalog). Only
+  `ADMIN` can delete, with confirmation.
+- **Errors in the UI**: the form shows those of 409 (`CONFLICTO`,
+  duplicate document) and 422 (`VALIDACION` per field); the rest through SnackBar.
+- **Tests** (`test/huespedes/`): 9 tests of the service (page parsing,
+  search query, creation body, 409) and the view (list, search
+  that re-queries, error state, admin dialog, RECEPCION restriction).
 
-Pendiente (se difiere a Fase 5): detalle del huesped con historial de reservas
-(`GET /api/huespedes/{id}/reservas`), que se integrara junto al modulo de
-reservas.
+Pending (deferred to Phase 5): guest detail with reservation history
+(`GET /api/huespedes/{id}/reservas`), to be integrated with the reservations
+module.
 
-**Criterio de cierre cumplido**: `dart format`, `flutter analyze` (sin issues) y
-`flutter test` (104/104) en verde.
+**Closing criterion met**: `dart format`, `flutter analyze` (no issues) and
+`flutter test` (104/104) passing.
 
 ---
 
-## Fase 5 - Reservas, ciclo de vida principal (COMPLETADA)
+## Phase 5 - Reservations, main life cycle (COMPLETED)
 
 **Endpoints**: `GET/POST/PUT /api/reservas`, `GET /api/reservas/{id}`,
-`GET /api/reservas/disponibilidad`, y las acciones
+`GET /api/reservas/disponibilidad`, and the actions
 `confirmar`, `cancelar`, `no-show`, `check-in`, `check-out`, `extender`.
 
-Entregado:
+Delivered:
 
-- **Modelos** (`lib/reservas/models/`): `Reserva` (con resumen de `huesped` y
-  `habitacion`, montos COP y fechas), `ReservaCheckOut` (resultado economico),
-  `CrearReservaRequest` y `DisponibilidadConsulta`.
-- **Servicio** (`lib/reservas/reservas_service.dart`): `listar` (paginado con
-  filtros `estado`, `desde`, `hasta`), `disponibilidad`, `crear`, `obtener` y
-  todas las transiciones de estado (`confirmar`, `cancelar` con `motivo`,
+- **Models** (`lib/reservas/models/`): `Reserva` (with `huesped` and
+  `habitacion` summaries, COP amounts and dates), `ReservaCheckOut` (financial
+  result), `CrearReservaRequest` and `DisponibilidadConsulta`.
+- **Service** (`lib/reservas/reservas_service.dart`): `listar` (paginated with
+  filters `estado`, `desde`, `hasta`), `disponibilidad`, `crear`, `obtener` and
+  all status transitions (`confirmar`, `cancelar` with `motivo`,
   `no-show`, `check-in`, `check-out`, `extender`).
-- **Vista** (`lib/reservas/reservas_view.dart`): listado paginado con filtro por
-  estado (`ChoiceChip` desde catalogos) y rango de fechas (pickers); **wizard de
-  nueva reserva** con `Stepper` de 3 pasos (1: fechas + numero de huespedes +
-  disponibilidad por rango y seleccion de habitacion; 2: busqueda/autocompletado
-  de huesped; 3: resumen financiero tipo recibo con subtotal, anticipo y saldo
-  restante, con la navegacion en las acciones del dialogo); ficha/detalle con
-  acciones contextuales por estado (`PENDIENTE`: Confirmar/Cancelar;
-  `CONFIRMADA`: Check-in/No-show/Cancelar; `CHECK_IN`: Check-out/Extender; las de
-  `CHECK_OUT`/`CANCELADA`/`NO_SHOW` se ocultan). El check-out muestra
+- **View** (`lib/reservas/reservas_view.dart`): paginated list with status
+  filter (`ChoiceChip` from catalogs) and date range (pickers); **new
+  reservation wizard** with a 3-step `Stepper` (1: dates + number of guests +
+  availability by range and room selection; 2: guest
+  search/autocomplete; 3: receipt-style financial summary with subtotal, deposit
+  and remaining balance, with navigation in the dialog actions); record/detail with
+  contextual actions by status (`PENDIENTE`: Confirm/Cancel;
+  `CONFIRMADA`: Check-in/No-show/Cancel; `CHECK_IN`: Check-out/Extend; those for
+  `CHECK_OUT`/`CANCELADA`/`NO_SHOW` are hidden). Check-out shows
   `totalCuenta`/`totalPagado`/`saldoPendiente`.
-- **Errores en UI**: `detail` del backend en SnackBar para 409
-  (`REGLA_NEGOCIO`/`CONFLICTO`) y 422 de las acciones; en el dialogo de creacion
-  se muestran los errores por campo de 422 y la validacion local de
+- **Errors in the UI**: the backend's `detail` in a SnackBar for 409
+  (`REGLA_NEGOCIO`/`CONFLICTO`) and 422 from the actions; the creation dialog
+  shows the per-field 422 errors and the local validation of
   `salida > entrada`.
-- **Reutilizacion**: `BarraPaginacion` y `AvisoError` compartidos; utilidad
-  `humanizar` centralizada en `shared/utils/formato.dart` (tambien aplicada en
-  Habitaciones).
-- **Pruebas** (`test/reservas/`): 11 pruebas del servicio (pagina+filtros,
-  disponibilidad, creacion, check-out, cancelar/extender, 409) y de la vista
-  (listado, filtro de estado que re-consulta, error+reintentar, acciones del
-  detalle, wizard de nueva reserva con sus tres pasos y acceso al resumen).
+- **Reuse**: shared `BarraPaginacion` and `AvisoError`; `humanizar` utility
+  centralized in `shared/utils/formato.dart` (also applied in
+  Rooms).
+- **Tests** (`test/reservas/`): 11 tests of the service (page+filters,
+  availability, creation, check-out, cancel/extend, 409) and the view
+  (list, status filter that re-queries, error+retry, detail
+  actions, new reservation wizard with its three steps and access to the summary).
 
-**Criterio de cierre cumplido**: `dart format`, `flutter analyze` (sin issues) y
-`flutter test` (115/115) en verde.
+**Closing criterion met**: `dart format`, `flutter analyze` (no issues) and
+`flutter test` (115/115) passing.
 
-Pendiente (Fase 6): consumos, pagos y cuenta dentro del detalle de reserva.
+Pending (Phase 6): charges, payments and account inside the reservation detail.
 
 ---
 
-## Fase 6 - Consumos, pagos y cuenta (COMPLETADA)
+## Phase 6 - Charges, payments and account (COMPLETED)
 
 **Endpoints**:
 `POST /api/reservas/{id}/consumos`, `POST /api/reservas/{id}/pagos`,
 `GET /api/cuentas/{reservaId}`.
 
-Entregado:
+Delivered:
 
-- **Modelos** (`lib/cuentas/models/`): `Consumo` (con `total` = unitario x
-  cantidad), `ConsumoRequest`, `Pago` (metodo/tipo/estado de anulacion),
-  `PagoRequest` y `CuentaReserva` (totales y detalle de consumos/pagos).
-- **Servicios** (`lib/cuentas/`, `lib/consumos/`, `lib/pagos/`):
-  `CuentasService.obtener`, `ConsumosService.registrar` y
+- **Models** (`lib/cuentas/models/`): `Consumo` (with `total` = unit price x
+  quantity), `ConsumoRequest`, `Pago` (method/type/void status),
+  `PagoRequest` and `CuentaReserva` (totals and detail of charges/payments).
+- **Services** (`lib/cuentas/`, `lib/consumos/`, `lib/pagos/`):
+  `CuentasService.obtener`, `ConsumosService.registrar` and
   `PagosService.registrar`.
-- **Integracion**: en la ficha de reserva se agrego el boton `Cuenta y pagos`,
-  que abre un dialogo con el resumen (Hospedaje + Consumos = Total, Total
-  pagado y Saldo pendiente), el historial de consumos y pagos (con estado de
-  anulacion), y los formularios `Registrar consumo` (descripcion, cantidad,
-  precio unitario) y `Registrar pago` (monto, catalogo `metodos_pago`/`tipos_pago`
-  precargado, referencia). Las restricciones de estado las valida el backend.
-- **Errores en UI**: los 409 (`REGLA_NEGOCIO`, p. ej. pagos en reserva
-  cancelada/cerrada) y 422 (montos/formatos) se muestran dentro del dialogo o
-  en SnackBar con el `detail` del backend.
-- **Pruebas** (`test/cuentas/`, `test/consumos/`, `test/pagos/`, y en
-  `reservas_view_test`): 7 pruebas de parseo de cuenta, registro de consumo y
-  pago, propagacion de 409 y apertura de la seccion de cuenta desde el detalle.
+- **Integration**: the reservation record gained the `Cuenta y pagos` button,
+  which opens a dialog with the summary (Lodging + Charges = Total, Total
+  paid and Outstanding balance), the history of charges and payments (with void
+  status), and the forms `Registrar consumo` (description, quantity,
+  unit price) and `Registrar pago` (amount, preloaded `metodos_pago`/`tipos_pago`
+  catalog, reference). Status restrictions are validated by the backend.
+- **Errors in the UI**: 409s (`REGLA_NEGOCIO`, e.g. payments on a
+  cancelled/closed reservation) and 422s (amounts/formats) are shown inside the
+  dialog or in a SnackBar with the backend's `detail`.
+- **Tests** (`test/cuentas/`, `test/consumos/`, `test/pagos/`, and in
+  `reservas_view_test`): 7 tests of account parsing, charge and payment
+  recording, 409 propagation and opening the account section from the detail.
 
-Pendiente (futuro): anulacion de consumos/pagos (`.../anular`, solo `ADMIN`) y
-listados paginados con `soloVigentes`; la cuenta ya muestra los movimientos
-completos devueltos por `/api/cuentas`.
+Pending (future): voiding charges/payments (`.../anular`, `ADMIN` only) and
+paginated lists with `soloVigentes`; the account already shows the complete
+movements returned by `/api/cuentas`.
 
-**Criterio de cierre cumplido**: `dart format`, `flutter analyze` (sin issues) y
-`flutter test` (122/122) en verde.
+**Closing criterion met**: `dart format`, `flutter analyze` (no issues) and
+`flutter test` (122/122) passing.
 
 ---
 
-## Fase 7 - Usuarios y auditoria (COMPLETADA, solo ADMIN)
+## Phase 7 - Users and audit log (COMPLETED, ADMIN only)
 
 **Endpoints**: CRUD `/api/usuarios`, `desactivar`, `reactivar`,
 `GET /api/auditoria`.
 
-Entregado:
+Delivered:
 
-- **Servicios**: `UsuariosService` (`listar` paginado con `q` y `soloActivos`,
-  `crear`, `actualizar`, `desactivar`, `reactivar`, `eliminar`) y
-  `AuditoriaService.listar` (paginado con filtros `entidad`, `accion`,
-  `usuarioId`, `desde`, `hasta`). Modelos `UsuarioCrear`/`UsuarioActualizar`
-  (reutiliza el `Usuario` de auth para lecturas) y `AuditoriaRegistro`.
-- **Vista de Usuarios** (`lib/usuarios/usuarios_view.dart`): listado paginado
-  con busqueda `q`, filtro `Solo activos` (query `soloActivos`, camelCase como
-  exige el backend), creacion (username, correo, nombre, contrasena con reglas
-  de fortaleza: minimo 8, letra y numero (la API exige 12 desde entonces y el
-  formulario sigue pendiente de ajustar); rol desde el catalogo), edicion de rol
-  y estado, activar/desactivar y eliminacion con confirmacion.
-- **Vista de Auditoria** (`lib/auditoria/auditoria_view.dart`): listado
-  paginado solo lectura (fecha UTC, usuario, accion, entidad y detalle, que ya
-  llega redactado) con detalle en dialogo.
-- **Proteccion por rol**: los modulos `Usuarios` y `Auditoria` solo aparecen en
-  el menu del shell para `ADMIN` (`modulosPara` filtra por rol); el backend
-  sigue siendo la autoridad (403 `SIN_PERMISOS` se muestra via SnackBar).
-- **Errores en UI**: 409 (`CONFLICTO`, username/email duplicado), 422
-  (`VALIDACION`, contrasenas/formatos) y 403 mapeados al sobre del backend.
-- **Pruebas** (`test/usuarios/`, `test/auditoria/`): 13 pruebas de servicios y
-  vistas (parseo, `soloActivos`, desactivar/reactivar, 409, listados, error y
-  detalle).
+- **Services**: `UsuariosService` (paginated `listar` with `q` and `soloActivos`,
+  `crear`, `actualizar`, `desactivar`, `reactivar`, `eliminar`) and
+  `AuditoriaService.listar` (paginated with filters `entidad`, `accion`,
+  `usuarioId`, `desde`, `hasta`). Models `UsuarioCrear`/`UsuarioActualizar`
+  (reuses the auth `Usuario` for reads) and `AuditoriaRegistro`.
+- **Users view** (`lib/usuarios/usuarios_view.dart`): paginated list
+  with `q` search, `Solo activos` filter (query `soloActivos`, camelCase as
+  the backend requires), creation (username, email, name, password with strength
+  rules: minimum 8, letter and number (the API has since required 12 and the
+  form still needs adjusting); role from the catalog), editing of role
+  and status, activate/deactivate and deletion with confirmation.
+- **Audit log view** (`lib/auditoria/auditoria_view.dart`): read-only
+  paginated list (UTC date, user, action, entity and detail, which
+  arrives already redacted) with detail in a dialog.
+- **Role protection**: the `Usuarios` and `Auditoria` modules only appear in
+  the shell menu for `ADMIN` (`modulosPara` filters by role); the backend
+  remains the authority (403 `SIN_PERMISOS` is shown through SnackBar).
+- **Errors in the UI**: 409 (`CONFLICTO`, duplicate username/email), 422
+  (`VALIDACION`, passwords/formats) and 403 mapped to the backend envelope.
+- **Tests** (`test/usuarios/`, `test/auditoria/`): 13 tests of services and
+  views (parsing, `soloActivos`, deactivate/reactivate, 409, lists, error and
+  detail).
 
-> **No implementado en su momento**: el backend no exponia un endpoint de
-> "restablecer contrasena" para administradores (hoy existe:
-> `POST /api/usuarios/{id}/restablecer-password`); solo `crear/actualizar`,
-> `desactivar/reactivar/eliminar` y el cambio de la contrasena propia
-> (`POST /api/auth/cambiar-password`, Fase 1). No se invento el endpoint.
+> **Not implemented at the time**: the backend did not expose a "reset
+> password" endpoint for administrators (it exists today:
+> `POST /api/usuarios/{id}/restablecer-password`); only `crear/actualizar`,
+> `desactivar/reactivar/eliminar` and changing one's own password
+> (`POST /api/auth/cambiar-password`, Phase 1). The endpoint was not invented.
 
-**Criterio de cierre cumplido**: `dart format`, `flutter analyze` (sin issues) y
-`flutter test` (135/135) en verde; pantallas exclusivas de ADMIN.
-
----
-
-## Fase 8 - Reportes y horarios (SIN IMPLEMENTAR en Flutter)
-
-- La API ya publica `/api/reportes` y `/api/horarios` (secciones 6.12 y 6.13 de
-  `docs/API_CONTRACT.md`). Este cliente no tiene esas pantallas.
-- Reportes esta disponible en `hotel_web`. Horarios no tiene pantalla en ninguno.
+**Closing criterion met**: `dart format`, `flutter analyze` (no issues) and
+`flutter test` (135/135) passing; screens exclusive to ADMIN.
 
 ---
 
-## Fase 9 - Calidad, pruebas y empaquetado
+## Phase 8 - Reports and schedules (NOT IMPLEMENTED in Flutter)
 
-- `dart format`, `flutter analyze`, `flutter test` en cada tarea.
-- Pruebas de servicios HTTP (con cliente simulado), modelos, validadores y
-  widgets clave; cubrir 401, 403, 409, 422, 429 y errores de red.
-- Build Web y verificacion de CORS (agregar el origen real a `CORS_ORIGINS`).
-- Builds para Android y Windows Desktop.
-- HTTPS en produccion; no desactivar validacion TLS; no resolver CORS
-  desactivando la seguridad del navegador.
+- The API already publishes `/api/reportes` and `/api/horarios` (sections 6.13 and
+  6.12 of `docs/API_CONTRACT.md`). This client does not have those screens.
+- Reports is available in `hotel_web`. Schedules has no screen in either client.
 
 ---
 
-## Riesgos y decisiones abiertas
+## Phase 9 - Quality, tests and packaging
 
-1. **CORS**: fijar el puerto de Flutter Web o registrar su origen en
-   `CORS_ORIGINS`; confirmar el valor desplegado. No usar `"*"` con credenciales.
-2. **Almacenamiento de tokens en Web**: `localStorage` es legible por scripts;
-   evaluar el riesgo y documentar la decision.
-3. **Zona horaria**: los `datetime` podrian no traer offset en desarrollo;
-   no asumir zona, interpretar y mostrar en America/Bogota.
-4. **`openapi.json`**: resuelto; el archivo del repositorio coincide con el codigo.
-5. **Sin endpoint de "olvide mi contrasena"**: no disenar ese flujo.
-6. **Paginacion heterogenea**: algunas listas paginan y otras no; respetar cada caso.
-7. **Errores**: `REGLA_NEGOCIO` llega como 409 (unificado en docs y codigo);
-   mapear por `code`, no solo por HTTP.
+- `dart format`, `flutter analyze`, `flutter test` in every task.
+- Tests of HTTP services (with a simulated client), models, validators and
+  key widgets; cover 401, 403, 409, 422, 429 and network errors.
+- Web build and CORS verification (add the real origin to `CORS_ORIGINS`).
+- Builds for Android and Windows Desktop.
+- HTTPS in production; do not disable TLS validation; do not solve CORS by
+  disabling browser security.
 
 ---
 
-## Resumen de cierre (Fases 0 a 7)
+## Risks and open decisions
 
-Frontend consolidado en `main` tras fusionar las ramas de caracteristicas de las
-fases 1 a 7 (`feat/modulo-*`).
+1. **CORS**: fix the Flutter Web port or register its origin in
+   `CORS_ORIGINS`; confirm the deployed value. Do not use `"*"` with credentials.
+2. **Token storage on Web**: `localStorage` is readable by scripts;
+   evaluate the risk and document the decision.
+3. **Time zone**: `datetime` values might have no offset in development;
+   do not assume a zone, interpret and display in America/Bogota.
+4. **`openapi.json`**: resolved; the repository file matches the code.
+5. **No "forgot my password" endpoint**: do not design that flow.
+6. **Mixed pagination**: some lists paginate and others do not; respect each case.
+7. **Errors**: `REGLA_NEGOCIO` arrives as 409 (unified in docs and code);
+   map by `code`, not only by HTTP.
 
-**Cobertura de pruebas (final)**: **135 pruebas unitarias y de widgets en verde**
-(`flutter test`), incluyendo cliente HTTP e interceptor (401/refresh), errores
-401/403/409/422/429, configuracion, serializacion, paginacion, moneda y fechas,
-login/sesion/shell, dashboard, catalogos y cada modulo de negocio. Sin servidor
-activo: todo con `MockClient` y `SharedPreferences` en memoria.
+---
 
-**Validaciones finales ejecutadas**:
-- `dart format lib test` -> sin cambios pendientes.
+## Closing summary (Phases 0 to 7)
+
+Frontend consolidated in `main` after merging the feature branches of phases
+1 to 7 (`feat/modulo-*`).
+
+**Test coverage (final)**: **135 unit and widget tests passing**
+(`flutter test`), including HTTP client and interceptor (401/refresh), errors
+401/403/409/422/429, configuration, serialization, pagination, currency and dates,
+login/session/shell, dashboard, catalogs and every business module. No active
+server: everything with `MockClient` and in-memory `SharedPreferences`.
+
+**Final validations run**:
+- `dart format lib test` -> no pending changes.
 - `flutter analyze` -> **No issues found!**
 - `flutter test` -> **135/135 passed**.
-- `flutter build web` -> **exito** (`Built build\web`).
+- `flutter build web` -> **success** (`Built build\web`).
 
-**Estado final de la aplicacion (Web)**:
-- Login por username o correo con sesiones JWT + refresh rotativo e interceptor
-  Bearer; guardas por rol (ADMIN / RECEPCION).
-- Shell responsivo (NavigationRail/Drawer) con modulos: Panel (dashboard),
-  Habitaciones, Huespedes, Reservas (ciclo completo: disponibilidad, creacion,
-  confirmar/cancelar/no-show/check-in/check-out/extender y cuenta con consumos y
-  pagos), Usuarios y Auditoria (solo ADMIN).
-- Catalogos cacheados y formatos de COP/fechas en `shared/utils`.
+**Final state of the application (Web)**:
+- Login by username or email with JWT sessions + rotating refresh and Bearer
+  interceptor; role guards (ADMIN / RECEPCION).
+- Responsive shell (NavigationRail/Drawer) with modules: Dashboard,
+  Rooms, Guests, Reservations (complete cycle: availability, creation,
+  confirm/cancel/no-show/check-in/check-out/extend and account with charges and
+  payments), Users and Audit log (ADMIN only).
+- Cached catalogs and COP/date formats in `shared/utils`.
 
-**Pendiente / siguiente paso**:
-- Pantallas de `reportes` y `horarios` (Fase 8): la API ya expone los endpoints.
-- Builds de Android y Windows Desktop (requiere Modo desarrollador para
-  symlinks de plugins en Windows) y el registro del origen real en `CORS_ORIGINS`
-  para produccion.
-- Evaluar almacenamiento seguro de tokens en Web antes de produccion.
+**Pending / next step**:
+- `reportes` and `horarios` screens (Phase 8): the API already exposes the endpoints.
+- Android and Windows Desktop builds (requires Developer Mode for
+  plugin symlinks on Windows) and registering the real origin in `CORS_ORIGINS`
+  for production.
+- Evaluate secure token storage on Web before production.
 
 ---
 
-## Fase 10 - Endurecimiento de seguridad (COMPLETADA)
+## Phase 10 - Security hardening (COMPLETED)
 
-**Objetivo**: cerrar vectores de ataque del frontend sin tocar la logica de
-negocio ni los contratos de la API.
+**Goal**: close attack vectors in the frontend without touching business logic
+or the API contracts.
 
-Entregado:
+Delivered:
 
-- **Cabeceras en Nginx** (`hotel_front/security-headers.conf`):
-  Content-Security-Policy compatible con Flutter Web (CanvasKit desde
-  `https://www.gstatic.com`, `wasm-unsafe-eval`, workers desde `blob:`),
-  Strict-Transport-Security (HSTS, un ano) y las cabeceras ya presentes
+- **Nginx headers** (`hotel_front/security-headers.conf`):
+  Content-Security-Policy compatible with Flutter Web (CanvasKit from
+  `https://www.gstatic.com`, `wasm-unsafe-eval`, workers from `blob:`),
+  Strict-Transport-Security (HSTS, one year) and the headers already present
   (nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy).
-- **Meta referrer** en `web/index.html` como defensa en profundidad.
-- **HTTPS obligatorio en release** (`lib/config/app_config.dart`): la URL base
-  debe ser HTTPS salvo que se compile con
-  `--dart-define=ALLOW_INSECURE_HTTP=true` (solo pruebas locales). En debug y
-  tests se sigue admitiendo HTTP local.
+- **Meta referrer** in `web/index.html` as defense in depth.
+- **HTTPS required in release** (`lib/config/app_config.dart`): the base URL
+  must be HTTPS unless compiled with
+  `--dart-define=ALLOW_INSECURE_HTTP=true` (local testing only). Local HTTP is
+  still allowed in debug and tests.
 
-**Validaciones ejecutadas**:
+**Validations run**:
 - `dart format lib/config/app_config.dart test/config/app_config_test.dart` -> OK.
 - `flutter analyze` -> **No issues found!**
 - `flutter test` -> **178/178 passed**.
 
-**Pendiente**:
-- Validar la CSP contra el build real en un navegador (carga de CanvasKit desde
-  gstatic) antes de produccion; si el API cambia de dominio, ajustar
-  `connect-src` e `img-src`.
-- Evaluar `flutter_secure_storage` en movil/escritorio para los tokens (en Web
-  el respaldo sigue siendo `localStorage`, riesgo ya documentado).
+**Pending**:
+- Validate the CSP against the real build in a browser (loading CanvasKit from
+  gstatic) before production; if the API changes domain, adjust
+  `connect-src` and `img-src`.
+- Evaluate `flutter_secure_storage` on mobile/desktop for the tokens (on Web
+  the backing store is still `localStorage`, a risk already documented).

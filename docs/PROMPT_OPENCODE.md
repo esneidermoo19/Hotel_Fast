@@ -1,106 +1,108 @@
-# INSTRUCCIONES DE IMPLEMENTACIÓN Y REFACTORIZACIÓN - HOTEL FAST
+# IMPLEMENTATION AND REFACTORING INSTRUCTIONS - HOTEL FAST
 
-> **Documento histórico.** Es el encargo original de esta refactorización y se
-> conserva como referencia. Algunas rutas y nombres cambiaron al implementarlo: la
-> API usa `/api` (no `/api/v1`), el rol es `ADMIN` y la limpieza es un campo aparte
-> del estado. El contrato vigente está en [API_CONTRACT.md](API_CONTRACT.md).
+**English** | [Español](PROMPT_OPENCODE.es.md)
 
-## 1. ROL DEL AGENTE
-Eres un Ingeniero de Software Senior experto en Backend con **Python (FastAPI, SQLAlchemy, Pydantic)** y Frontend con **Dart / Flutter**. 
-Tu objetivo es refactorizar e implementar las funcionalidades de los módulos de **Recepción** (Room Rack, Reservas, Check-In/Check-Out, Huéspedes) y **Administración** (Consola de Usuarios, Control de Roles, Métricas) en el proyecto `Hotel_Fast`, migrando la estructura funcional y elevando el diseño visual al nivel de `Hotel-Gema`.
+> **Historical document.** This is the original brief for this refactoring, kept
+> for reference. Some routes and names changed during implementation: the API uses
+> `/api` (not `/api/v1`), the role is `ADMIN` and housekeeping is a field separate
+> from the status. The current contract is in [API_CONTRACT.md](API_CONTRACT.md).
 
----
-
-## 2. FLUJO DE TRABAJO CON GIT, PULL REQUESTS Y CI/CD (GITHUB ACTIONS)
-
-Para cada tarea o sub-fase asignada, debes cumplir estrictamente el siguiente flujo de trabajo:
-
-1. **Creación de Rama:**
-   - Para cada tarea específica, crea y cámbiate a una rama descriptiva a partir de `main` (ej. `feat/room-rack-fastapi`, `feat/reserva-wizard-flutter`, `feat/admin-console`).
-2. **Desarrollo y Commits:**
-   - Realiza commits pequeños, atómicos y con mensajes claros en formato *Conventional Commits* (ej. `feat: add check-in endpoint`, `fix: update room rack layout`).
-3. **Creación de Pull Request (PR):**
-   - Una vez completada la tarea en la rama, abre/crea el Pull Request hacia la rama principal (`main`) describiendo los cambios realizados y los componentes probados.
-4. **Verificación de CI/CD (GitHub Actions):**
-   - Asegúrate de que las acciones en GitHub Actions ejecuten y superen con éxito los flujos de integración continua:
-     - Pruebas unitarias/integración (`pytest`).
-     - Aplicación exitosa de migraciones de base de datos (`alembic upgrade head`).
-     - Linter y verificación de sintaxis (`flutter test` / `pytest`).
-5. **Merge y Limpieza de Ramas:**
-   - Una vez aprobada y fusionada (*merged*) la PR a `main` sin conflictos ni fallos en CI/CD, elimina la rama de función local y remota para mantener el repositorio limpio.
+## 1. AGENT ROLE
+You are a Senior Software Engineer, expert in Backend with **Python (FastAPI, SQLAlchemy, Pydantic)** and Frontend with **Dart / Flutter**.
+Your goal is to refactor and implement the features of the **Front Desk** modules (Room Rack, Reservations, Check-In/Check-Out, Guests) and **Administration** modules (User Console, Role Control, Metrics) in the `Hotel_Fast` project, migrating the functional structure and raising the visual design to the level of `Hotel-Gema`.
 
 ---
 
-## 3. REGLAS BÁSICAS Y RESTRICCIONES DE CÓDIGO
+## 2. GIT WORKFLOW, PULL REQUESTS AND CI/CD (GITHUB ACTIONS)
 
-1. **Arquitectura:**
-   - Conserva la estructura existente: `app/` para el backend de FastAPI en Python y `hotel_front/` para el frontend de Flutter en Dart.
-   - Respeta el flujo `Routers -> Services -> Schemas -> Models` en FastAPI, y `Services -> Views -> Models -> Widgets` en Flutter.
-   - Toda la lógica de negocio (transiciones de estado, cálculos de tarifas, validaciones) debe residir en `app/services/` y no en los enrutadores (`routers`).
+For each assigned task or sub-phase, you must strictly follow this workflow:
+
+1. **Branch Creation:**
+   - For each specific task, create and switch to a descriptive branch from `main` (e.g. `feat/room-rack-fastapi`, `feat/reserva-wizard-flutter`, `feat/admin-console`).
+2. **Development and Commits:**
+   - Make small, atomic commits with clear messages in *Conventional Commits* format (e.g. `feat: add check-in endpoint`, `fix: update room rack layout`).
+3. **Pull Request (PR) Creation:**
+   - Once the task is completed on the branch, open/create the Pull Request to the main branch (`main`) describing the changes made and the components tested.
+4. **CI/CD Verification (GitHub Actions):**
+   - Make sure the GitHub Actions run and successfully pass the continuous integration flows:
+     - Unit/integration tests (`pytest`).
+     - Successful application of database migrations (`alembic upgrade head`).
+     - Linter and syntax check (`flutter test` / `pytest`).
+5. **Merge and Branch Cleanup:**
+   - Once the PR is approved and merged into `main` without conflicts or CI/CD failures, delete the local and remote feature branch to keep the repository clean.
+
+---
+
+## 3. BASIC RULES AND CODE RESTRICTIONS
+
+1. **Architecture:**
+   - Keep the existing structure: `app/` for the FastAPI backend in Python and `hotel_front/` for the Flutter frontend in Dart.
+   - Respect the flow `Routers -> Services -> Schemas -> Models` in FastAPI, and `Services -> Views -> Models -> Widgets` in Flutter.
+   - All business logic (status transitions, rate calculations, validations) must live in `app/services/` and not in the routers (`routers`).
 
 2. **Backend (Python / FastAPI):**
-   - Usa exclusivamente Pydantic v2 para la validación de esquemas (`app/schemas/`).
-   - Todos los endpoints deben retornar respuestas estructuradas e incluir códigos de estado HTTP apropiados (200, 201, 400, 404, 422).
-   - No rompas las pruebas existentes (`tests/`).
+   - Use only Pydantic v2 for schema validation (`app/schemas/`).
+   - All endpoints must return structured responses and include appropriate HTTP status codes (200, 201, 400, 404, 422).
+   - Do not break the existing tests (`tests/`).
 
 3. **Frontend (Dart / Flutter):**
-   - Mantén y reutiliza la configuración temática global de `lib/theme/app_theme.dart`.
-   - Canaliza todas las peticiones HTTP mediante `ApiClient` (`lib/core/network/api_client.dart`) para conservar la gestión de tokens JWT.
-   - Maneja los estados de Carga (`Loading`), Error (`AvisoError`) y Datos Vacíos (`EstadoVacio`) en todas las vistas.
+   - Keep and reuse the global theme configuration in `lib/theme/app_theme.dart`.
+   - Route all HTTP requests through `ApiClient` (`lib/core/network/api_client.dart`) to preserve JWT token handling.
+   - Handle the Loading (`Loading`), Error (`AvisoError`) and Empty Data (`EstadoVacio`) states in all views.
 
 ---
 
-## 4. TAREAS DE IMPLEMENTACIÓN LÓGICA Y ENDPOINTS
+## 4. LOGIC AND ENDPOINT IMPLEMENTATION TASKS
 
-### FASE 1: BACKEND (Python - FastAPI / `app/`)
+### PHASE 1: BACKEND (Python - FastAPI / `app/`)
 
-1. **Módulo de Recepción (Room Rack & Estados):**
-   - Implementar `GET /api/v1/habitaciones/room-rack` en `app/routers/habitaciones.py` para devolver las habitaciones clasificadas por piso y estado (`DISPONIBLE`, `OCUPADA`, `MANTENIMIENTO`, `LIMPIEZA`).
-   - Implementar `PATCH /api/v1/habitaciones/{id}/estado` en `app/services/habitacion_service.py` para permitir cambios manuales o automáticos de estado.
+1. **Front Desk Module (Room Rack & Statuses):**
+   - Implement `GET /api/v1/habitaciones/room-rack` in `app/routers/habitaciones.py` to return the rooms classified by floor and status (`DISPONIBLE`, `OCUPADA`, `MANTENIMIENTO`, `LIMPIEZA`).
+   - Implement `PATCH /api/v1/habitaciones/{id}/estado` in `app/services/habitacion_service.py` to allow manual or automatic status changes.
 
-2. **Flujo Operativo de Reservas, Check-In y Check-Out:**
-   - En `app/services/reserva_service.py`:
-     - `POST /api/v1/reservas`: Crear reserva calculando `noches * tarifa_diaria`.
-     - `POST /api/v1/reservas/{id}/check-in`: Cambiar reserva a `CHECK_IN`, habitación a `OCUPADA` e inicializar la `Cuenta` de hospedaje para consumos.
-     - `POST /api/v1/reservas/{id}/check-out`: Verificar liquidación del saldo, pasar reserva a `CHECK_OUT` y la habitación automáticamente a `LIMPIEZA`.
+2. **Operational Flow of Reservations, Check-In and Check-Out:**
+   - In `app/services/reserva_service.py`:
+     - `POST /api/v1/reservas`: Create a reservation by calculating `noches * tarifa_diaria`.
+     - `POST /api/v1/reservas/{id}/check-in`: Change the reservation to `CHECK_IN`, the room to `OCUPADA` and initialize the lodging `Cuenta` for charges.
+     - `POST /api/v1/reservas/{id}/check-out`: Verify settlement of the balance, move the reservation to `CHECK_OUT` and the room automatically to `LIMPIEZA`.
 
-3. **Módulo de Administración y Dashboard:**
-   - En `app/routers/usuarios.py`: Restringir endpoints para que solo el rol `ADMINISTRADOR` pueda crear/editar usuarios y asignar roles.
-   - En `app/routers/dashboard.py`: Exponer `GET /api/v1/dashboard/resumen` con métricas de ocupación (%), RevPAR, ingresos del día y balance de caja.
-
----
-
-## 5. REFACTORIZACIÓN DE UI/UX EN FLUTTER (Dart / `hotel_front/lib/`)
-
-Transforma las vistas simples de `Hotel_Fast` en una interfaz moderna, limpia y rica visualmente, igualando el nivel de `Hotel-Gema`:
-
-1. **Estilo Visual e Identidad:**
-   - Rediseña las pantallas principales usando tarjetas elevadas (`Card`), bordes suavizados (`BorderRadius.circular(16)`) y sombras sutiles.
-   - Aplica contenedores estilo cristal o semi-transparentes (reutiliza `lib/widgets/cristal.dart`) y pastillas informativas de estado (`lib/widgets/pastilla_estado.dart`).
-
-2. **Room Rack Visual (`lib/habitaciones/habitaciones_view.dart`):**
-   - Reemplaza el listado plano por una **Matriz de Rejilla (`GridView.builder`)** interactiva agrupada por pisos.
-   - Cada tarjeta de habitación debe mostrar en grande el número, tipo de cuarto, precio por noche e indicadores prominentes de color según su estado:
-     - **Disponible:** Verde suave / Esmeralda.
-     - **Ocupada:** Rojo / Coral (con el nombre del huésped actual o código de reserva).
-     - **Limpieza:** Amarillo / Ámbar.
-     - **Mantenimiento:** Gris neutro.
-   - Incluye micro-interacciones: al hacer tap/clic sobre la habitación, abre un modal con acciones inmediatas (Check-In directo, Ver Consumos, Limpieza Terminada).
-
-3. **Wizard de Reservas (`lib/reservas/reservas_view.dart`):**
-   - Estructura el proceso en un widget **`Stepper` de 3 pasos**:
-     - **Paso 1:** Seleccionador de rango de fechas con vista previa de disponibilidad en tiempo real.
-     - **Paso 2:** Ficha de datos del cliente (con autocompletado consultando `/api/v1/huespedes`).
-     - **Paso 3:** Resumen financiero (subtotal, anticipo, saldo restante) estilizado como recibo previo.
-
-4. **Consola de Administración y Dashboard (`lib/dashboard/` y `lib/usuarios/`):**
-   - Muestra tarjetas de Métricas (KPI Cards) con íconos vectoriales, porcentajes de ocupación en barras de progreso y resúmenes monetarios formateados.
-   - En la consola de usuarios (`lib/usuarios/usuarios_view.dart`), usa un `DataTable` moderno con switches de activación/desactivación e insignias de rol (`ADMINISTRADOR`, `RECEPCIONISTA`).
+3. **Administration Module and Dashboard:**
+   - In `app/routers/usuarios.py`: Restrict endpoints so that only the `ADMINISTRADOR` role can create/edit users and assign roles.
+   - In `app/routers/dashboard.py`: Expose `GET /api/v1/dashboard/resumen` with metrics for occupancy (%), RevPAR, the day's revenue and cash balance.
 
 ---
 
-## 6. CRITERIOS DE ACEPTACIÓN
-1. Todos los endpoints de Python/FastAPI deben responder correctamente y estar visibles en `/docs` (Swagger UI).
-2. Las pantallas en Dart/Flutter deben refrescar su estado tras cada acción (check-in/check-out) sin errores visuales de desbordamiento (`overflows`).
-3. Las migraciones de Alembic y pruebas automatizadas deben ejecutarse y pasar correctamente en GitHub Actions antes de aprobar cualquier Pull Request.
-4. Tras la integración exitosa de cada PR, la rama de trabajo correspondiente debe quedar eliminada.
+## 5. UI/UX REFACTORING IN FLUTTER (Dart / `hotel_front/lib/`)
+
+Transform the simple views of `Hotel_Fast` into a modern, clean and visually rich interface, matching the level of `Hotel-Gema`:
+
+1. **Visual Style and Identity:**
+   - Redesign the main screens using elevated cards (`Card`), softened borders (`BorderRadius.circular(16)`) and subtle shadows.
+   - Apply glass-style or semi-transparent containers (reuse `lib/widgets/cristal.dart`) and informative status pills (`lib/widgets/pastilla_estado.dart`).
+
+2. **Visual Room Rack (`lib/habitaciones/habitaciones_view.dart`):**
+   - Replace the flat list with an interactive **Grid Matrix (`GridView.builder`)** grouped by floors.
+   - Each room card must show in large type the number, room type, price per night and prominent color indicators according to its status:
+     - **Available:** Soft green / Emerald.
+     - **Occupied:** Red / Coral (with the current guest's name or reservation code).
+     - **Cleaning:** Yellow / Amber.
+     - **Maintenance:** Neutral gray.
+   - Include micro-interactions: tapping/clicking the room opens a modal with immediate actions (Direct Check-In, View Charges, Cleaning Finished).
+
+3. **Reservation Wizard (`lib/reservas/reservas_view.dart`):**
+   - Structure the process in a **3-step `Stepper`** widget:
+     - **Step 1:** Date range selector with real-time availability preview.
+     - **Step 2:** Customer data record (with autocomplete querying `/api/v1/huespedes`).
+     - **Step 3:** Financial summary (subtotal, deposit, remaining balance) styled as a preliminary receipt.
+
+4. **Administration Console and Dashboard (`lib/dashboard/` and `lib/usuarios/`):**
+   - Show Metric cards (KPI Cards) with vector icons, occupancy percentages in progress bars and formatted monetary summaries.
+   - In the user console (`lib/usuarios/usuarios_view.dart`), use a modern `DataTable` with activation/deactivation switches and role badges (`ADMINISTRADOR`, `RECEPCIONISTA`).
+
+---
+
+## 6. ACCEPTANCE CRITERIA
+1. All Python/FastAPI endpoints must respond correctly and be visible in `/docs` (Swagger UI).
+2. The Dart/Flutter screens must refresh their state after each action (check-in/check-out) without visual overflow errors (`overflows`).
+3. Alembic migrations and automated tests must run and pass correctly in GitHub Actions before approving any Pull Request.
+4. After the successful integration of each PR, the corresponding working branch must be deleted.
