@@ -1,10 +1,16 @@
 # Plan de desarrollo del frontend - Hotel Fast (Flutter)
 
+> **Historial del cliente Flutter** (revisado el 2026-12-25). Las cifras de pruebas
+> son las de cada entrega. Desde entonces la API agrego calendario, movimientos del
+> dia, reportes, horarios y restablecimiento de contrasenas. El cliente
+> [`hotel_web`](../hotel_web/README.md) ya usa todo eso, salvo horarios; Flutter no.
+> Estado actual de cada cliente: [README](../README.md).
+
 Proyecto: `hotel_front` (Flutter y Dart; primera plataforma Web, luego Android y
 Windows). Este plan se apoya unicamente en los endpoints confirmados en
 `docs/API_CONTRACT.md`. No se planifica funcionalidad que el backend no exponga.
 
-Estado actual del frontend: **PROYECTO COMPLETADO (Fases 0 a 7)**. Login, sesion
+Estado al cierre: **Fases 0 a 7 completadas**, mas el endurecimiento de seguridad. Login, sesion
 con guardas por rol, shell, dashboard, catalogos cacheados y los modulos de
 Habitaciones, Huespedes, Reservas (ciclo de vida completo), Cuenta de reserva
 (consumos, pagos y saldo), Usuarios y Auditoria (solo ADMIN), todo en Material 3
@@ -326,7 +332,8 @@ Entregado:
 - **Vista de Usuarios** (`lib/usuarios/usuarios_view.dart`): listado paginado
   con busqueda `q`, filtro `Solo activos` (query `soloActivos`, camelCase como
   exige el backend), creacion (username, correo, nombre, contrasena con reglas
-  de fortaleza: minimo 8, letra y numero; rol desde el catalogo), edicion de rol
+  de fortaleza: minimo 8, letra y numero (la API exige 12 desde entonces y el
+  formulario sigue pendiente de ajustar); rol desde el catalogo), edicion de rol
   y estado, activar/desactivar y eliminacion con confirmacion.
 - **Vista de Auditoria** (`lib/auditoria/auditoria_view.dart`): listado
   paginado solo lectura (fecha UTC, usuario, accion, entidad y detalle, que ya
@@ -340,8 +347,9 @@ Entregado:
   vistas (parseo, `soloActivos`, desactivar/reactivar, 409, listados, error y
   detalle).
 
-> **No implementado a proposito**: el backend **no expone un endpoint de
-> "restablecer contrasena"** para administradores; solo `crear/actualizar`,
+> **No implementado en su momento**: el backend no exponia un endpoint de
+> "restablecer contrasena" para administradores (hoy existe:
+> `POST /api/usuarios/{id}/restablecer-password`); solo `crear/actualizar`,
 > `desactivar/reactivar/eliminar` y el cambio de la contrasena propia
 > (`POST /api/auth/cambiar-password`, Fase 1). No se invento el endpoint.
 
@@ -350,11 +358,11 @@ Entregado:
 
 ---
 
-## Fase 8 - Modulos no disponibles
+## Fase 8 - Reportes y horarios (SIN IMPLEMENTAR en Flutter)
 
-- `reportes` y `horarios`: **los routers existen pero no exponen endpoints**.
-  No implementar hasta que el backend los publique. Dejar entradas de menu
-  deshabilitadas o no incluirlas.
+- La API ya publica `/api/reportes` y `/api/horarios` (secciones 6.12 y 6.13 de
+  `docs/API_CONTRACT.md`). Este cliente no tiene esas pantallas.
+- Reportes esta disponible en `hotel_web`. Horarios no tiene pantalla en ninguno.
 
 ---
 
@@ -378,8 +386,7 @@ Entregado:
    evaluar el riesgo y documentar la decision.
 3. **Zona horaria**: los `datetime` podrian no traer offset en desarrollo;
    no asumir zona, interpretar y mostrar en America/Bogota.
-4. **`openapi.json` del repo desactualizado**: no usarlo; regenerar o consultar
-   `docs/API_CONTRACT.md`.
+4. **`openapi.json`**: resuelto; el archivo del repositorio coincide con el codigo.
 5. **Sin endpoint de "olvide mi contrasena"**: no disenar ese flujo.
 6. **Paginacion heterogenea**: algunas listas paginan y otras no; respetar cada caso.
 7. **Errores**: `REGLA_NEGOCIO` llega como 409 (unificado en docs y codigo);
@@ -402,7 +409,7 @@ activo: todo con `MockClient` y `SharedPreferences` en memoria.
 - `dart format lib test` -> sin cambios pendientes.
 - `flutter analyze` -> **No issues found!**
 - `flutter test` -> **135/135 passed**.
-- `flutter build web` -> **exito** (`√ Built build\web`).
+- `flutter build web` -> **exito** (`Built build\web`).
 
 **Estado final de la aplicacion (Web)**:
 - Login por username o correo con sesiones JWT + refresh rotativo e interceptor
@@ -414,8 +421,7 @@ activo: todo con `MockClient` y `SharedPreferences` en memoria.
 - Catalogos cacheados y formatos de COP/fechas en `shared/utils`.
 
 **Pendiente / siguiente paso**:
-- Modulos `reportes` y `horarios` no se implementan: el backend no expone
-  endpoints (Fase 8).
+- Pantallas de `reportes` y `horarios` (Fase 8): la API ya expone los endpoints.
 - Builds de Android y Windows Desktop (requiere Modo desarrollador para
   symlinks de plugins en Windows) y el registro del origen real en `CORS_ORIGINS`
   para produccion.
@@ -423,7 +429,7 @@ activo: todo con `MockClient` y `SharedPreferences` en memoria.
 
 ---
 
-## Fase 9 - Endurecimiento de seguridad (COMPLETADA)
+## Fase 10 - Endurecimiento de seguridad (COMPLETADA)
 
 **Objetivo**: cerrar vectores de ataque del frontend sin tocar la logica de
 negocio ni los contratos de la API.

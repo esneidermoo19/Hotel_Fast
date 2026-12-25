@@ -9,16 +9,18 @@ funcionalidades que el backend no implemente.
 - Fuente de verdad: `app/main.py`, `app/routers/*`, `app/schemas/*`, `app/models/*`
 - Esquema exportable con: `python -m app.export_openapi` (escribe `openapi.json`)
 
-> Nota: el `openapi.json` versionado en el repositorio esta **desactualizado**
-> (no incluye reservas, check-in/out, cuentas, dashboard ni reportes). El contrato
-> de este documento se obtuvo regenerando el esquema desde el codigo.
+> El `openapi.json` versionado en la raiz coincide con el codigo (revisado el
+> 2026-12-25: 64 operaciones en 48 rutas). Regeneralo con el comando anterior al
+> cambiar la API.
 
 ---
 
 ## 1. Convenciones generales
 
 - **Prefijo**: la mayoria de rutas cuelga de `/api`. Excepciones confirmadas:
-  `GET /docs`, `GET /openapi.json` (Swagger UI y esquema, sin prefijo).
+  `GET /` (datos del servicio), `GET /media/{ruta}` (fotos de habitaciones) y
+  `GET /docs`, `GET /redoc`, `GET /openapi.json` (documentacion). Estas tres
+  ultimas estan ocultas en produccion salvo con `DOCS_ENABLED=true`.
 - **JSON en camelCase**: los schemas heredan de `CamelCaseSchema` (alias `toCamel`).
   El campo del cuerpo y de las respuestas se envia en camelCase
   (`precioPorNoche`, `refreshToken`, `numeroHuespedes`, `fechaEntrada`, ...).
@@ -57,7 +59,7 @@ Los errores de validacion (422) agregan `errors` con detalle por campo (nombres 
 }
 ```
 
-Codigos y estados reales (ver `app/core/errors.py`):
+Codigos generales (ver `app/core/errors.py`):
 
 | code | HTTP | Significado |
 | --- | --- | --- |
@@ -72,9 +74,42 @@ Codigos y estados reales (ver `app/core/errors.py`):
 | `FORMATO_IMAGEN_INVALIDO` | 422 | Imagen con formato no permitido (solo JPEG, PNG o WEBP) |
 | `IMAGEN_MUY_GRANDE` | 422 | Imagen supera el tamano maximo (5 MB) |
 | `MAXIMO_IMAGENES` | 409 | La habitacion alcanzo el maximo de imagenes (10) |
+| `CUERPO_MUY_GRANDE` | 413 | La peticion supera `MAX_REQUEST_BODY_BYTES` (6 MB por defecto) |
 | `DEMASIADAS_SOLICITUDES` | 429 | Rate limit (incluye `Retry-After: 60`) |
+| `CUENTA_BLOQUEADA` | 429 | Demasiados intentos fallidos de login (incluye `Retry-After`) |
 | `NO_DISPONIBLE` | 503 | `GET /api/health` sin BD |
 | `BASE_DATOS` | 503 | Error de base de datos |
+
+Codigos especificos de cada recurso:
+
+| code | HTTP | Cuando |
+| --- | --- | --- |
+| `HABITACION_CON_RESERVAS` | 409 | Eliminar una habitacion que tuvo reservas |
+| `HABITACION_CON_HUESPED` | 409 | Liberar una habitacion con check-in vigente |
+| `USUARIO_CON_ACTIVIDAD` | 409 | Eliminar un usuario que registro reservas, pagos o consumos |
+| `RESERVA_NO_ENCONTRADA` | 404 | La reserva no existe |
+| `HUESPED_NO_ENCONTRADO` | 404 | El huesped de la reserva no existe |
+| `HABITACION_NO_ENCONTRADA` | 404 | La habitacion de la reserva no existe |
+| `TRANSICION_INVALIDA` | 409 | El estado de la reserva no permite la accion |
+| `RESERVA_NO_EDITABLE` | 409 | Editar fuera de `PENDIENTE` o `CONFIRMADA` |
+| `RESERVA_SOLAPADA` | 409 | La habitacion ya esta reservada en esas fechas |
+| `CAPACIDAD_EXCEDIDA` | 409 | Mas huespedes que la capacidad de la habitacion |
+| `HABITACION_INACTIVA` | 409 | La habitacion no admite reservas |
+| `HABITACION_NO_LISTA` | 409 | Check-in en una habitacion ocupada, sucia o en mantenimiento |
+| `RANGO_FECHAS_INVALIDO` | 409 | La salida no es posterior a la entrada |
+| `ENTRADA_EN_PASADO` | 409 | La entrada es anterior a hoy en Bogota |
+| `CHECKIN_ANTES_DE_FECHA` | 409 | Check-in antes de la fecha de entrada |
+| `ESTANCIA_VENCIDA` | 409 | Check-in cuando ya paso la fecha de salida |
+| `NO_SHOW_ANTES_DE_FECHA` | 409 | No-show antes de la fecha de entrada |
+| `CODIGO_RESERVA_NO_DISPONIBLE` | 409 | No se pudo generar un codigo unico; reintentar |
+| `RANGO_FILTROS_INVALIDO` | 422 | `desde` posterior a `hasta` en reservas |
+| `RANGO_CALENDARIO_EXCEDIDO` | 422 | Calendario de mas de 62 dias |
+| `RESERVA_NO_PERMITE_CARGOS` | 409 | Consumo en una reserva que no esta en `CHECK_IN` |
+| `CONSUMO_YA_ANULADO` | 409 | Anular un consumo ya anulado |
+| `RESERVA_NO_PERMITE_PAGOS` | 409 | Pago en una reserva `CANCELADA` o `NO_SHOW` |
+| `PAGO_YA_ANULADO` | 409 | Anular un pago ya anulado |
+
+Una ruta inexistente responde 404 con `{ "detail": "Not Found" }`, sin `code`.
 
 ---
 
@@ -111,7 +146,12 @@ Implementacion real (`app/routers/auth.py`, `app/core/security.py`,
   El cliente debe guardar siempre el ultimo `refreshToken` recibido.
 - **Logout**: `POST /api/auth/logout` revoca el refresh token enviado (idempotente, 204).
   No revoca el access token (sigue valido hasta expirar; es lo normal en JWT).
-- **Cambiar contrasena**: revoca **todas** las sesiones del usuario.
+- **Cambiar contrasena**: revoca **todos** los refresh tokens del usuario, incluido
+  el de la sesion actual. El access token vigente sirve hasta que expire; despues
+  hay que iniciar sesion de nuevo.
+- **Bloqueo temporal**: tras `LOGIN_MAX_ATTEMPTS` intentos fallidos (default 10) en
+  `LOGIN_LOCKOUT_MINUTES` (default 15), el login de esa cuenta responde 429
+  `CUENTA_BLOQUEADA`.
 - **Usuario desactivado**: no puede iniciar sesion y sus sesiones se revocan.
 - **Rate limit** por IP: login `LOGIN_RATE_LIMIT_PER_MINUTE` (default 5/min) y
   refresh `REFRESH_RATE_LIMIT_PER_MINUTE` (default 60/min). Al exceder: 429
@@ -133,10 +173,12 @@ Implementacion real (`app/routers/auth.py`, `app/core/security.py`,
 
 **TokenPair** (refresh): `token`, `refreshToken`, `tokenType`, `expiresIn`.
 
-Errores: login `401 NO_AUTORIZADO`; refresh/logout `401 REFRESH_TOKEN_INVALIDO`;
-cambiar-password `401 TOKEN_INVALIDO` / `422 VALIDACION`; ambos de login/refresh `429`.
+Errores: login `401 NO_AUTORIZADO` / `429`; refresh `401 REFRESH_TOKEN_INVALIDO` /
+`429`; cambiar-password `401 TOKEN_INVALIDO`, `409 CONFLICTO` si la contrasena
+actual no es correcta y `422 VALIDACION`. Logout responde 204 aunque el token no
+exista.
 
-Reglas de contrasena (crear usuario y cambiar-password): minimo 12 y maximo 128
+Reglas de contrasena (crear usuario, cambiar y restablecer): minimo 12 y maximo 128
 caracteres, al menos una letra y al menos un numero.
 
 ---
@@ -146,13 +188,14 @@ caracteres, al menos una letra y al menos un numero.
 Unicos roles existentes (`RolUsuario`): `ADMIN` y `RECEPCION`.
 
 - `ADMIN`: todo.
-- `RECEPCION`: operacion diaria. No puede gestionar usuarios, catalogos de
-  creacion/edicion/eliminacion de habitaciones, ni anular pagos/consumos.
+- `RECEPCION`: operacion diaria. No puede gestionar usuarios ni horarios, crear,
+  editar o eliminar habitaciones, eliminar huespedes, anular pagos o consumos, ni
+  consultar reportes o auditoria.
 
 | Recurso | ADMIN | RECEPCION |
 | --- | --- | --- |
 | Habitaciones: consultar | Si | Si |
-| Habitaciones: crear/editar/eliminar | Si | No (`403 SIN_PERMISOS`) |
+| Habitaciones: crear/editar/eliminar y fotos | Si | No (`403 SIN_PERMISOS`) |
 | Habitaciones: cambiar estado/limpieza | Si | Si |
 | Huespedes: listar/crear/editar | Si | Si |
 | Huespedes: eliminar | Si | No |
@@ -163,6 +206,9 @@ Unicos roles existentes (`RolUsuario`): `ADMIN` y `RECEPCION`.
 | Pagos: anular | Si | No |
 | Cuentas: consultar | Si | Si |
 | Dashboard | Si | Si |
+| Horarios: consultar | Si | Si |
+| Horarios: crear/editar/eliminar | Si | No |
+| Reportes | Si | No |
 | Usuarios (todas) | Si | No |
 | Auditoria | Si | No |
 | Catalogos | Si | Si (cualquier usuario autenticado) |
@@ -175,6 +221,7 @@ Unicos roles existentes (`RolUsuario`): `ADMIN` y `RECEPCION`.
 
 | Metodo | Ruta | Auth | Respuesta / errores |
 | --- | --- | --- | --- |
+| GET | `/` | No | 200 `{ nombre, version, estado, salud, documentacion }` |
 | GET | `/api/health` | No | 200 `{ "status": "ok" }`; 503 `NO_DISPONIBLE` si la BD falla |
 
 ### 6.2 Habitaciones (`/api/habitaciones`)
@@ -243,7 +290,7 @@ Unicos roles existentes (`RolUsuario`): `ADMIN` y `RECEPCION`.
 | POST | `/api/reservas/{reservaId}/cancelar` | Bearer | Cuerpo `{ motivo }` (3-500) |
 | POST | `/api/reservas/{reservaId}/no-show` | Bearer | `CONFIRMADA` -> `NO_SHOW` |
 | POST | `/api/reservas/{reservaId}/check-in` | Bearer | `CONFIRMADA` -> `CHECK_IN`, habitacion `OCUPADA` |
-| POST | `/api/reservas/{reservaId}/check-out` | Bearer | `CHECK_IN` -> `CHECK_OUT`, habitacion `SUCIA`. Respuesta `CheckOutRead` |
+| POST | `/api/reservas/{reservaId}/check-out` | Bearer | `CHECK_IN` -> `CHECK_OUT`; la habitacion queda `SUCIA` y pasa a `DISPONIBLE` si estaba `OCUPADA`. No exige saldo cero. Respuesta `CheckOutRead` |
 | POST | `/api/reservas/{reservaId}/extender` | Bearer | Solo en `CHECK_IN`. Cuerpo `{ nuevaFechaSalida }` |
 
 **ReservaCreate**: `huespedId` (>=1), `habitacionId` (>=1), `fechaEntrada`,
@@ -264,15 +311,15 @@ actualizacion parcial aunque el metodo sea PUT).
 
 Reglas relevantes:
 - Una salida el mismo dia que otra entrada **no** se considera solapamiento.
-- `CANCELADA` y `NO_SHOW` no bloquean disponibilidad.
+- `CHECK_OUT`, `CANCELADA` y `NO_SHOW` no bloquean disponibilidad.
+- El check-in exige una habitacion `DISPONIBLE` y `LIMPIA`.
 - La entrada no puede ser anterior a "hoy" en Bogota.
 - La fecha de salida debe ser posterior a la de entrada.
 - El precio por noche se **congela** al crear; cambiar fechas/habitacion recalcula.
 - Extender no revalida estado de la habitacion ni que la salida actual siga en el futuro.
 
-Errores tipicos: `403 SIN_PERMISOS`, `404 NO_ENCONTRADO`, `409 CONFLICTO`
-(transicion invalida, solapamiento, capacidad, rango, entrada en el pasado),
-`422 VALIDACION`.
+Errores: `403 SIN_PERMISOS`, `422 VALIDACION` y los codigos especificos de reservas
+de la seccion 2.
 
 ### 6.5 Consumos (`/api/reservas/{reservaId}/consumos`) - paginado
 
@@ -311,7 +358,7 @@ Errores tipicos: `403 SIN_PERMISOS`, `404 NO_ENCONTRADO`, `409 CONFLICTO`
 
 **CuentaRead**: `totalAlojamiento` (noches x precio aplicado),
 `totalConsumosVigentes` (consumos no anulados), `totalPagosVigentes` (pagos no
-anulados, excluye `REEMBOLSO`), `saldoPendiente`
+anulados; los `REEMBOLSO` se restan), `saldoPendiente`
 (`alojamiento + consumos - pagos`), `detalleConsumos[]`, `detallePagos[]`.
 
 ### 6.8 Dashboard
@@ -342,10 +389,6 @@ como numero.
 | POST | `/api/usuarios/{usuarioId}/reactivar` | - |
 | DELETE | `/api/usuarios/{usuarioId}` | 204; 409 si es la propia cuenta o `USUARIO_CON_ACTIVIDAD` si ya registro reservas, pagos o consumos |
 | POST | `/api/usuarios/{usuarioId}/restablecer-password` | 204. Cuerpo `{ passwordNuevo }`. Cierra las sesiones del usuario; 409 si es la propia cuenta |
-
-> **Quirk verificado**: el parametro de listado se llama literalmente
-> `solo_activos` (con guion bajo), no `soloActivos`. El resto de parametros son
-> de una sola palabra (`rol`, `activo`, `q`) o camelCase.
 
 **UsuarioRead**: `id`, `username`, `email`, `nombre`, `role`, `activo`,
 `createdAt`, `updatedAt`.
@@ -394,7 +437,48 @@ Nombres reales de catalogo (usar estos para poblar desplegables):
 | `tipos_turno` | Tipos de turno |
 | `tipos_documento` | Tipos de documento |
 
-> No existe un catalogo `tipos_consumo` (el README lo menciona, pero el codigo no).
+> No existe un catalogo de tipos de consumo: los consumos usan una descripcion libre.
+
+### 6.12 Horarios del personal (`/api/horarios`) - paginado
+
+| Metodo | Ruta | Auth | Notas |
+| --- | --- | --- | --- |
+| GET | `/api/horarios` | Bearer (ADMIN/RECEPCION) | Query: `usuarioId`, `fecha`, `desde`, `hasta`, `pagina`, `tamano`. Orden descendente por fecha y hora |
+| GET | `/api/horarios/{horarioId}` | Bearer (ADMIN/RECEPCION) | 404 si no existe |
+| POST | `/api/horarios` | ADMIN | 201. 404 si el empleado no existe; 409 `CONFLICTO` si el turno se cruza con otro suyo |
+| PUT | `/api/horarios/{horarioId}` | ADMIN | Reemplazo completo, con las mismas validaciones |
+| DELETE | `/api/horarios/{horarioId}` | ADMIN | 204 |
+
+**HorarioCreate/Update**: `usuarioId` (> 0), `fecha`, `horaInicio`, `horaFin`
+(`HH:MM` o `HH:MM:SS`, posterior a `horaInicio`), `tipoTurno` (`TipoTurno`),
+`notas` (opcional).
+
+**HorarioRead**: lo anterior + `id`, `createdAt`, `updatedAt`.
+
+> Un turno no puede cruzar la medianoche, porque `horaFin` debe ser posterior a
+> `horaInicio`. Un turno de noche se registra en dos partes, una por fecha.
+
+### 6.13 Reportes (`/api/reportes`) - solo ADMIN
+
+Los tres exigen `desde` y `hasta`, fechas inclusivas en `America/Bogota`.
+`desde` > `hasta` devuelve 422 `VALIDACION`.
+
+| Metodo | Ruta | Respuesta |
+| --- | --- | --- |
+| GET | `/api/reportes/ingresos` | `ReporteIngresosRead` |
+| GET | `/api/reportes/ocupacion` | `ReporteOcupacionRead` |
+| GET | `/api/reportes/consumos` | `ReporteConsumosRead` |
+
+**ReporteIngresosRead**: `desde`, `hasta`, `totalNeto` (pagos vigentes menos
+reembolsos), `totalReembolsos`, `porMetodo[]` (`{ metodo, total }`) y `porDia[]`
+(`{ fecha, total }`, solo dias con movimientos).
+
+**ReporteOcupacionRead**: `desde`, `hasta`, `checkIns`, `checkOuts` (realizados en
+el rango), `nochesEstancia` y `porTipo[]` (`{ tipo, reservas, noches }`). Las
+noches incluyen reservas `PENDIENTE`, `CONFIRMADA`, `CHECK_IN` y `CHECK_OUT`.
+
+**ReporteConsumosRead**: `desde`, `hasta`, `total` y `porDescripcion[]`
+(`{ descripcion, cantidad, total }`), sin los consumos anulados.
 
 ---
 
@@ -412,7 +496,7 @@ Nombres reales de catalogo (usar estos para poblar desplegables):
 
 ---
 
-## 8. CORS para Flutter Web
+## 8. CORS para los clientes web
 
 Configurado en `app/main.py` con `CORSMiddleware`:
 
@@ -421,40 +505,31 @@ Configurado en `app/main.py` con `CORSMiddleware`:
 - `allow_origin_regex = settings.resolved_cors_origin_regex`: variable opcional
   `CORS_ORIGIN_REGEX`. En **desarrollo**, si no se define, se usa
   `^https?://(localhost|127\.0\.0\.1)(:\d+)?$`, que admite cualquier puerto de
-  Flutter Web local. En **produccion** es `None` salvo que se configure de forma
+  los clientes locales. En **produccion** es `None` salvo que se configure de forma
   explicita, de modo que `CORS_ORIGINS` sigue siendo la fuente de verdad.
-- `allow_credentials = True`
-- `allow_methods = ["*"]`, `allow_headers = ["*"]`
+- `allow_credentials`: `True`, salvo que `CORS_ORIGINS` contenga `"*"`.
+- `allow_methods`: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`.
+- `allow_headers`: `Accept`, `Authorization`, `Content-Type`.
+- `expose_headers`: `Retry-After`, `WWW-Authenticate`.
 
 Implicaciones para el frontend:
 
-- En desarrollo, Flutter Web puede correr en cualquier puerto sin tocar la
+- En desarrollo, un cliente web puede correr en cualquier puerto sin tocar la
   configuracion (localhost y 127.0.0.1 aceptados).
 - En produccion hay que declarar el origen real (esquema + host + puerto) en
-  `CORS_ORIGINS`; con `allow_credentials = True` **no se puede usar `"*"`**.
+  `CORS_ORIGINS`. Evita `"*"`: acepta cualquier origen.
 - La autenticacion es por header `Authorization` (no cookies), por lo que en
   teoria no se necesitan credenciales CORS; aun asi el backend las permite.
 
 ---
 
-## 9. Pendientes de verificar / riesgos del contrato
+## 9. Puntos a tener en cuenta
 
-1. **`openapi.json` versionado esta desactualizado**. No usarlo como fuente; se
-   regenera con `python -m app.export_openapi`.
-2. **Zona horaria de `datetime`**: con SQLite puede llegar sin offset. Confirmar
-   el formato exacto en produccion (PostgreSQL).
-3. **`REFRESH_TOKEN_EXPIRE_DAYS`**: el codigo default es 30 y `.env.example` usa 7.
-   Confirmar el valor de cada entorno.
-4. **CORS real**: confirmar los dominios de produccion declarados en
-   `CORS_ORIGINS` (vive en `.env`, que no se inspecciona). Desarrollo ya esta
-   cubierto por la regex local.
-5. **`reportes` y `horarios`**: los routers existen pero **no exponen ningun
-   endpoint** (`app/routers/reportes.py` y `horarios.py` solo declaran el prefijo).
-   El frontend no puede implementar esas pantallas todavia.
-6. **Discrepancia de estados de error**: resuelta; `REGLA_NEGOCIO` es **409** y
-   `AGENTS.md` ya lo refleja.
-7. **Parametro `solo_activos`**: resuelto; el listado de usuarios usa
-   `soloActivos` (camelCase), consistente con el resto del API.
-8. **Health** no requiere auth; el resto de recursos si.
-9. El backend no expone endpoints de "olvide mi contrasena", registro publico ni
-   cierre de todas las sesiones (solo cambiar-password revoca las propias).
+1. **Zona horaria de `datetime`**: con SQLite llegan sin offset. Tratarlos como UTC.
+   Falta confirmar el formato exacto en produccion (PostgreSQL).
+2. **`REFRESH_TOKEN_EXPIRE_DAYS`**: el codigo usa 30 por defecto y `.env.example`
+   trae 7. Manda el valor configurado en cada entorno.
+3. **CORS en produccion**: cada cliente publicado debe figurar en `CORS_ORIGINS`.
+4. **Contrasena olvidada**: no hay recuperacion por correo ni registro publico. Un
+   `ADMIN` la restablece con `POST /api/usuarios/{usuarioId}/restablecer-password`.
+5. **Horarios**: la API esta completa, pero ningun cliente tiene pantalla todavia.
