@@ -1,55 +1,60 @@
-# Contrato de la API - Hotel Fast
+# API contract - Hotel Fast
 
-Documento generado a partir del backend FastAPI existente (rama `main`) y del
-esquema OpenAPI real, regenerado desde el codigo con `app.openapi()`. No describe
-funcionalidades que el backend no implemente.
+**English** | [Español](API_CONTRACT.es.md)
 
-- Titulo: `Hotel Fast - API de gestion hotelera`
+Document generated from the existing FastAPI backend (`main` branch) and the real
+OpenAPI schema, regenerated from the code with `app.openapi()`. It does not
+describe features that the backend does not implement.
+
+Routes, fields, codes and values are in Spanish because that is how the API
+defines them.
+
+- Title: `Hotel Fast - API de gestion hotelera`
 - Version: `1.0.0` - OpenAPI `3.1.0`
-- Fuente de verdad: `app/main.py`, `app/routers/*`, `app/schemas/*`, `app/models/*`
-- Esquema exportable con: `python -m app.export_openapi` (escribe `openapi.json`)
+- Source of truth: `app/main.py`, `app/routers/*`, `app/schemas/*`, `app/models/*`
+- Schema can be exported with: `python -m app.export_openapi` (writes `openapi.json`)
 
-> El `openapi.json` versionado en la raiz coincide con el codigo (revisado el
-> 2026-12-25: 64 operaciones en 48 rutas). Regeneralo con el comando anterior al
-> cambiar la API.
+> The `openapi.json` versioned in the root matches the code (checked on
+> 2026-12-25: 64 operations on 48 routes). Regenerate it with the command above
+> when you change the API.
 
 ---
 
-## 1. Convenciones generales
+## 1. General conventions
 
-- **Prefijo**: la mayoria de rutas cuelga de `/api`. Excepciones confirmadas:
-  `GET /` (datos del servicio), `GET /media/{ruta}` (fotos de habitaciones) y
-  `GET /docs`, `GET /redoc`, `GET /openapi.json` (documentacion). Estas tres
-  ultimas estan ocultas en produccion salvo con `DOCS_ENABLED=true`.
-- **JSON en camelCase**: los schemas heredan de `CamelCaseSchema` (alias `toCamel`).
-  El campo del cuerpo y de las respuestas se envia en camelCase
+- **Prefix**: most routes are under `/api`. Confirmed exceptions:
+  `GET /` (service information), `GET /media/{ruta}` (room photos) and
+  `GET /docs`, `GET /redoc`, `GET /openapi.json` (documentation). These last
+  three are hidden in production unless `DOCS_ENABLED=true`.
+- **JSON in camelCase**: the schemas inherit from `CamelCaseSchema` (`toCamel` alias).
+  Request and response body fields are sent in camelCase
   (`precioPorNoche`, `refreshToken`, `numeroHuespedes`, `fechaEntrada`, ...).
-- **Identificadores**: enteros autoincrementales (`id`, `huespedId`, etc.).
-- **Contenido**: `Content-Type: application/json` y `Accept: application/json`.
-- **Paginacion** (solo listas marcadas como paginadas):
-  - Query: `pagina` (>= 1, default 1) y `tamano` (1..100, default 20).
-  - Respuesta: `{ "items": [...], "total": int, "pagina": int, "tamano": int }`.
-- **Listas sin paginar**: devuelven un arreglo plano (`lista` completa).
-- **Fechas de estancia**: `date` en formato ISO `YYYY-MM-DD` (`fechaEntrada`, `fechaSalida`).
-- **Marcas de tiempo**: `datetime` en ISO-8601 (`createdAt`, `checkInReal`, `fechaPago`,
-  `anuladoEn`). En base de datos se almacenan con zona UTC; ver seccion 3.
-- **Dinero**: `Decimal` (BD `Numeric(12,2)`) en **COP**. Se serializa a JSON como
-  **numero** (se aplica `float` en los serializers), p. ej. `120.5`. No se envia
-  simbolo de moneda ni cadena de texto.
-- **Reglas de "hoy" y semanas**: usan zona `America/Bogota` (`app/core/tiempo.py`).
-- **Autenticacion**: `Authorization: Bearer <access_token>` (esquema HTTPBearer).
+- **Identifiers**: auto-incrementing integers (`id`, `huespedId`, etc.).
+- **Content**: `Content-Type: application/json` and `Accept: application/json`.
+- **Pagination** (only lists marked as paginated):
+  - Query: `pagina` (>= 1, default 1) and `tamano` (1..100, default 20).
+  - Response: `{ "items": [...], "total": int, "pagina": int, "tamano": int }`.
+- **Unpaginated lists**: return a flat array (the complete `lista`).
+- **Stay dates**: `date` in ISO format `YYYY-MM-DD` (`fechaEntrada`, `fechaSalida`).
+- **Timestamps**: `datetime` in ISO-8601 (`createdAt`, `checkInReal`, `fechaPago`,
+  `anuladoEn`). Stored in the database with UTC zone; see section 3.
+- **Money**: `Decimal` (DB `Numeric(12,2)`) in **COP**. Serialized to JSON as a
+  **number** (`float` is applied in the serializers), e.g. `120.5`. No currency
+  symbol or text string is sent.
+- **"Today" and week rules**: use the `America/Bogota` zone (`app/core/tiempo.py`).
+- **Authentication**: `Authorization: Bearer <access_token>` (HTTPBearer scheme).
 
 ---
 
-## 2. Sobre de error uniforme
+## 2. Uniform error envelope
 
-Todas las respuestas de error usan:
+All error responses use:
 
 ```json
 { "detail": "Credenciales incorrectas", "code": "NO_AUTORIZADO" }
 ```
 
-Los errores de validacion (422) agregan `errors` con detalle por campo (nombres en camelCase):
+Validation errors (422) add `errors` with per-field detail (names in camelCase):
 
 ```json
 {
@@ -59,430 +64,428 @@ Los errores de validacion (422) agregan `errors` con detalle por campo (nombres 
 }
 ```
 
-Codigos generales (ver `app/core/errors.py`):
+General codes (see `app/core/errors.py`):
 
-| code | HTTP | Significado |
+| code | HTTP | Meaning |
 | --- | --- | --- |
-| `VALIDACION` | 422 | Datos o parametros invalidos |
-| `NO_AUTORIZADO` | 401 | Credenciales incorrectas (incluye `WWW-Authenticate: Bearer`) |
-| `TOKEN_INVALIDO` | 401 | Access token ausente/invalido/expirado |
-| `REFRESH_TOKEN_INVALIDO` | 401 | Refresh token invalido, expirado, rotado o de familia revocada |
-| `SIN_PERMISOS` | 403 | Rol sin permisos |
-| `NO_ENCONTRADO` | 404 | Recurso inexistente |
-| `CONFLICTO` | 409 | Conflicto con el estado actual |
-| `REGLA_NEGOCIO` | 409 | Regla de negocio violada (subclase de conflicto) |
-| `FORMATO_IMAGEN_INVALIDO` | 422 | Imagen con formato no permitido (solo JPEG, PNG o WEBP) |
-| `IMAGEN_MUY_GRANDE` | 422 | Imagen supera el tamano maximo (5 MB) |
-| `MAXIMO_IMAGENES` | 409 | La habitacion alcanzo el maximo de imagenes (10) |
-| `CUERPO_MUY_GRANDE` | 413 | La peticion supera `MAX_REQUEST_BODY_BYTES` (6 MB por defecto) |
-| `DEMASIADAS_SOLICITUDES` | 429 | Rate limit (incluye `Retry-After: 60`) |
-| `CUENTA_BLOQUEADA` | 429 | Demasiados intentos fallidos de login (incluye `Retry-After`) |
-| `NO_DISPONIBLE` | 503 | `GET /api/health` sin BD |
-| `BASE_DATOS` | 503 | Error de base de datos |
+| `VALIDACION` | 422 | Invalid data or parameters |
+| `NO_AUTORIZADO` | 401 | Wrong credentials (includes `WWW-Authenticate: Bearer`) |
+| `TOKEN_INVALIDO` | 401 | Access token missing/invalid/expired |
+| `REFRESH_TOKEN_INVALIDO` | 401 | Refresh token invalid, expired, rotated or from a revoked family |
+| `SIN_PERMISOS` | 403 | Role without permission |
+| `NO_ENCONTRADO` | 404 | Resource does not exist |
+| `CONFLICTO` | 409 | Conflict with the current state |
+| `REGLA_NEGOCIO` | 409 | Business rule violated (conflict subclass) |
+| `FORMATO_IMAGEN_INVALIDO` | 422 | Image in a format that is not allowed (only JPEG, PNG or WEBP) |
+| `IMAGEN_MUY_GRANDE` | 422 | Image exceeds the maximum size (5 MB) |
+| `MAXIMO_IMAGENES` | 409 | The room reached the maximum number of images (10) |
+| `CUERPO_MUY_GRANDE` | 413 | The request exceeds `MAX_REQUEST_BODY_BYTES` (6 MB by default) |
+| `DEMASIADAS_SOLICITUDES` | 429 | Rate limit (includes `Retry-After: 60`) |
+| `CUENTA_BLOQUEADA` | 429 | Too many failed login attempts (includes `Retry-After`) |
+| `NO_DISPONIBLE` | 503 | `GET /api/health` without DB |
+| `BASE_DATOS` | 503 | Database error |
 
-Codigos especificos de cada recurso:
+Codes specific to each resource:
 
-| code | HTTP | Cuando |
+| code | HTTP | When |
 | --- | --- | --- |
-| `HABITACION_CON_RESERVAS` | 409 | Eliminar una habitacion que tuvo reservas |
-| `HABITACION_CON_HUESPED` | 409 | Liberar una habitacion con check-in vigente |
-| `USUARIO_CON_ACTIVIDAD` | 409 | Eliminar un usuario que registro reservas, pagos o consumos |
-| `RESERVA_NO_ENCONTRADA` | 404 | La reserva no existe |
-| `HUESPED_NO_ENCONTRADO` | 404 | El huesped de la reserva no existe |
-| `HABITACION_NO_ENCONTRADA` | 404 | La habitacion de la reserva no existe |
-| `TRANSICION_INVALIDA` | 409 | El estado de la reserva no permite la accion |
-| `RESERVA_NO_EDITABLE` | 409 | Editar fuera de `PENDIENTE` o `CONFIRMADA` |
-| `RESERVA_SOLAPADA` | 409 | La habitacion ya esta reservada en esas fechas |
-| `CAPACIDAD_EXCEDIDA` | 409 | Mas huespedes que la capacidad de la habitacion |
-| `HABITACION_INACTIVA` | 409 | La habitacion no admite reservas |
-| `HABITACION_NO_LISTA` | 409 | Check-in en una habitacion ocupada, sucia o en mantenimiento |
-| `RANGO_FECHAS_INVALIDO` | 409 | La salida no es posterior a la entrada |
-| `ENTRADA_EN_PASADO` | 409 | La entrada es anterior a hoy en Bogota |
-| `CHECKIN_ANTES_DE_FECHA` | 409 | Check-in antes de la fecha de entrada |
-| `ESTANCIA_VENCIDA` | 409 | Check-in cuando ya paso la fecha de salida |
-| `NO_SHOW_ANTES_DE_FECHA` | 409 | No-show antes de la fecha de entrada |
-| `CODIGO_RESERVA_NO_DISPONIBLE` | 409 | No se pudo generar un codigo unico; reintentar |
-| `RANGO_FILTROS_INVALIDO` | 422 | `desde` posterior a `hasta` en reservas |
-| `RANGO_CALENDARIO_EXCEDIDO` | 422 | Calendario de mas de 62 dias |
-| `RESERVA_NO_PERMITE_CARGOS` | 409 | Consumo en una reserva que no esta en `CHECK_IN` |
-| `CONSUMO_YA_ANULADO` | 409 | Anular un consumo ya anulado |
-| `RESERVA_NO_PERMITE_PAGOS` | 409 | Pago en una reserva `CANCELADA` o `NO_SHOW` |
-| `PAGO_YA_ANULADO` | 409 | Anular un pago ya anulado |
+| `HABITACION_CON_RESERVAS` | 409 | Deleting a room that has had reservations |
+| `HABITACION_CON_HUESPED` | 409 | Freeing a room with an active check-in |
+| `USUARIO_CON_ACTIVIDAD` | 409 | Deleting a user who recorded reservations, payments or charges |
+| `RESERVA_NO_ENCONTRADA` | 404 | The reservation does not exist |
+| `HUESPED_NO_ENCONTRADO` | 404 | The reservation's guest does not exist |
+| `HABITACION_NO_ENCONTRADA` | 404 | The reservation's room does not exist |
+| `TRANSICION_INVALIDA` | 409 | The reservation's status does not allow the action |
+| `RESERVA_NO_EDITABLE` | 409 | Editing outside `PENDIENTE` or `CONFIRMADA` |
+| `RESERVA_SOLAPADA` | 409 | The room is already reserved on those dates |
+| `CAPACIDAD_EXCEDIDA` | 409 | More guests than the room's capacity |
+| `HABITACION_INACTIVA` | 409 | The room does not accept reservations |
+| `HABITACION_NO_LISTA` | 409 | Check-in to a room that is occupied, dirty or under maintenance |
+| `RANGO_FECHAS_INVALIDO` | 409 | Departure is not after arrival |
+| `ENTRADA_EN_PASADO` | 409 | Arrival is before today in Bogota |
+| `CHECKIN_ANTES_DE_FECHA` | 409 | Check-in before the arrival date |
+| `ESTANCIA_VENCIDA` | 409 | Check-in when the departure date has already passed |
+| `NO_SHOW_ANTES_DE_FECHA` | 409 | No-show before the arrival date |
+| `CODIGO_RESERVA_NO_DISPONIBLE` | 409 | A unique code could not be generated; retry |
+| `RANGO_FILTROS_INVALIDO` | 422 | `desde` later than `hasta` in reservations |
+| `RANGO_CALENDARIO_EXCEDIDO` | 422 | Calendar of more than 62 days |
+| `RESERVA_NO_PERMITE_CARGOS` | 409 | Charge on a reservation that is not in `CHECK_IN` |
+| `CONSUMO_YA_ANULADO` | 409 | Voiding a charge that is already voided |
+| `RESERVA_NO_PERMITE_PAGOS` | 409 | Payment on a `CANCELADA` or `NO_SHOW` reservation |
+| `PAGO_YA_ANULADO` | 409 | Voiding a payment that is already voided |
 
-Una ruta inexistente responde 404 con `{ "detail": "Not Found" }`, sin `code`.
+A route that does not exist responds 404 with `{ "detail": "Not Found" }`, without `code`.
 
 ---
 
-## 3. Fechas, hora y formatos
+## 3. Dates, times and formats
 
-- `date` (estancia, filtros `desde`/`hasta`, `fechaNacimiento`): `YYYY-MM-DD`.
-- `datetime` (marcas): ISO-8601. El backend normaliza a UTC y `auditoria.created_at`
-  se devuelve con `tzinfo=UTC`.
-  - **Pendiente de verificar**: con SQLite de desarrollo algunos `datetime` pueden
-    llegar sin offset (`2026-10-08T14:30:00` en vez de `...Z`). En produccion
-    (PostgreSQL, `DateTime(timezone=True)`) se espera offset UTC. El cliente no
-    debe asumir la zona: interpretar lo que llegue y, si no trae offset, tratarlo
-    como UTC.
-- Filtros `desde`/`hasta` de reservas y auditoria son **fechas inclusivas** en
-  `America/Bogota` (se convierten a limites UTC en el backend).
-- Montos: numero JSON, 2 decimales, COP.
+- `date` (stay, `desde`/`hasta` filters, `fechaNacimiento`): `YYYY-MM-DD`.
+- `datetime` (timestamps): ISO-8601. The backend normalizes to UTC and
+  `auditoria.created_at` is returned with `tzinfo=UTC`.
+  - **To be verified**: with development SQLite some `datetime` values may arrive
+    without an offset (`2026-10-08T14:30:00` instead of `...Z`). In production
+    (PostgreSQL, `DateTime(timezone=True)`) a UTC offset is expected. The client
+    must not assume the zone: interpret what arrives and, if it has no offset,
+    treat it as UTC.
+- The `desde`/`hasta` filters for reservations and audit log are **inclusive dates**
+  in `America/Bogota` (converted to UTC limits in the backend).
+- Amounts: JSON number, 2 decimals, COP.
 
 ---
 
-## 4. Autenticacion y sesiones
+## 4. Authentication and sessions
 
-Implementacion real (`app/routers/auth.py`, `app/core/security.py`,
+Actual implementation (`app/routers/auth.py`, `app/core/security.py`,
 `app/services/refresh_token_service.py`):
 
-- Esquema: **JWT** firmado con `HS256` (`SECRET_KEY`). El access token lleva
-  `sub` (id de usuario), `role` y `exp`.
-- **Access token**: expira segun `ACCESS_TOKEN_EXPIRE_MINUTES` (default 30 min).
-  El login/refresh devuelven `expiresIn` en **segundos** (default `1800`).
-- **Refresh token**: cadena aleatoria opaca (32 bytes, `token_urlsafe`), no JWT.
-  Se guarda solo su hash SHA-256. Expira segun `REFRESH_TOKEN_EXPIRE_DAYS`
-  (default en codigo 30; `.env.example` sugiere 7 - depende del entorno).
-- **Rotacion**: `POST /api/auth/refresh` emite un refresh nuevo e invalida el anterior
-  (misma familia). Reutilizar un token rotado revoca **toda la familia** (posible robo).
-  El cliente debe guardar siempre el ultimo `refreshToken` recibido.
-- **Logout**: `POST /api/auth/logout` revoca el refresh token enviado (idempotente, 204).
-  No revoca el access token (sigue valido hasta expirar; es lo normal en JWT).
-- **Cambiar contrasena**: revoca **todos** los refresh tokens del usuario, incluido
-  el de la sesion actual. El access token vigente sirve hasta que expire; despues
-  hay que iniciar sesion de nuevo.
-- **Bloqueo temporal**: tras `LOGIN_MAX_ATTEMPTS` intentos fallidos (default 10) en
-  `LOGIN_LOCKOUT_MINUTES` (default 15), el login de esa cuenta responde 429
+- Scheme: **JWT** signed with `HS256` (`SECRET_KEY`). The access token carries
+  `sub` (user id), `role` and `exp`.
+- **Access token**: expires according to `ACCESS_TOKEN_EXPIRE_MINUTES` (default 30 min).
+  Login/refresh return `expiresIn` in **seconds** (default `1800`).
+- **Refresh token**: opaque random string (32 bytes, `token_urlsafe`), not a JWT.
+  Only its SHA-256 hash is stored. Expires according to `REFRESH_TOKEN_EXPIRE_DAYS`
+  (default in code 30; `.env.example` suggests 7 - depends on the environment).
+- **Rotation**: `POST /api/auth/refresh` issues a new refresh token and invalidates the
+  previous one (same family). Reusing a rotated token revokes **the whole family**
+  (possible theft). The client must always store the last `refreshToken` received.
+- **Logout**: `POST /api/auth/logout` revokes the refresh token sent (idempotent, 204).
+  It does not revoke the access token (still valid until it expires; normal with JWT).
+- **Change password**: revokes **all** of the user's refresh tokens, including the
+  current session's. The current access token works until it expires; after that the
+  user must sign in again.
+- **Temporary lockout**: after `LOGIN_MAX_ATTEMPTS` failed attempts (default 10) within
+  `LOGIN_LOCKOUT_MINUTES` (default 15), login for that account responds 429
   `CUENTA_BLOQUEADA`.
-- **Usuario desactivado**: no puede iniciar sesion y sus sesiones se revocan.
-- **Rate limit** por IP: login `LOGIN_RATE_LIMIT_PER_MINUTE` (default 5/min) y
-  refresh `REFRESH_RATE_LIMIT_PER_MINUTE` (default 60/min). Al exceder: 429
-  `DEMASIADAS_SOLICITUDES`. Un 429 en el refresh no invalida la sesion.
+- **Deactivated user**: cannot sign in and their sessions are revoked.
+- **Rate limit** per IP: login `LOGIN_RATE_LIMIT_PER_MINUTE` (default 5/min) and
+  refresh `REFRESH_RATE_LIMIT_PER_MINUTE` (default 60/min). When exceeded: 429
+  `DEMASIADAS_SOLICITUDES`. A 429 on refresh does not invalidate the session.
 
-### Endpoints de autenticacion
+### Authentication endpoints
 
-| Metodo | Ruta | Auth | Cuerpo | Respuesta |
+| Method | Route | Auth | Body | Response |
 | --- | --- | --- | --- | --- |
-| POST | `/api/auth/login` | No | `{ username?, email?, password }` (requiere al menos uno de username/email) | 200 `LoginResponse` |
-| POST | `/api/auth/refresh` | No (usa refresh token) | `{ refreshToken }` | 200 `TokenPair` |
-| POST | `/api/auth/logout` | No (usa refresh token) | `{ refreshToken }` | 204 sin cuerpo |
+| POST | `/api/auth/login` | No | `{ username?, email?, password }` (requires at least one of username/email) | 200 `LoginResponse` |
+| POST | `/api/auth/refresh` | No (uses refresh token) | `{ refreshToken }` | 200 `TokenPair` |
+| POST | `/api/auth/logout` | No (uses refresh token) | `{ refreshToken }` | 204 no body |
 | POST | `/api/auth/cambiar-password` | Bearer | `{ passwordActual, passwordNuevo }` | 200 `{ mensaje }` |
 | GET | `/api/auth/me` | Bearer | - | 200 `UsuarioRead` |
 
 **LoginResponse**:
-`token`, `refreshToken`, `tokenType` (`"bearer"`), `expiresIn` (int segundos),
+`token`, `refreshToken`, `tokenType` (`"bearer"`), `expiresIn` (int seconds),
 `id`, `username`, `email`, `nombre`, `role`.
 
 **TokenPair** (refresh): `token`, `refreshToken`, `tokenType`, `expiresIn`.
 
-Errores: login `401 NO_AUTORIZADO` / `429`; refresh `401 REFRESH_TOKEN_INVALIDO` /
-`429`; cambiar-password `401 TOKEN_INVALIDO`, `409 CONFLICTO` si la contrasena
-actual no es correcta y `422 VALIDACION`. Logout responde 204 aunque el token no
-exista.
+Errors: login `401 NO_AUTORIZADO` / `429`; refresh `401 REFRESH_TOKEN_INVALIDO` /
+`429`; cambiar-password `401 TOKEN_INVALIDO`, `409 CONFLICTO` if the current
+password is wrong and `422 VALIDACION`. Logout responds 204 even if the token does
+not exist.
 
-Reglas de contrasena (crear usuario, cambiar y restablecer): minimo 12 y maximo 128
-caracteres, al menos una letra y al menos un numero.
+Password rules (create user, change and reset): minimum 12 and maximum 128
+characters, at least one letter and at least one number.
 
 ---
 
-## 5. Roles y permisos
+## 5. Roles and permissions
 
-Unicos roles existentes (`RolUsuario`): `ADMIN` y `RECEPCION`.
+The only existing roles (`RolUsuario`): `ADMIN` and `RECEPCION`.
 
-- `ADMIN`: todo.
-- `RECEPCION`: operacion diaria. No puede gestionar usuarios ni horarios, crear,
-  editar o eliminar habitaciones, eliminar huespedes, anular pagos o consumos, ni
-  consultar reportes o auditoria.
+- `ADMIN`: everything.
+- `RECEPCION`: daily operation. Cannot manage users or schedules, create, edit or
+  delete rooms, delete guests, void payments or charges, or view reports or the
+  audit log.
 
-| Recurso | ADMIN | RECEPCION |
+| Resource | ADMIN | RECEPCION |
 | --- | --- | --- |
-| Habitaciones: consultar | Si | Si |
-| Habitaciones: crear/editar/eliminar y fotos | Si | No (`403 SIN_PERMISOS`) |
-| Habitaciones: cambiar estado/limpieza | Si | Si |
-| Huespedes: listar/crear/editar | Si | Si |
-| Huespedes: eliminar | Si | No |
-| Reservas (todas las operaciones) | Si | Si |
-| Consumos: listar/crear | Si | Si |
-| Consumos: anular | Si | No |
-| Pagos: listar/crear | Si | Si |
-| Pagos: anular | Si | No |
-| Cuentas: consultar | Si | Si |
-| Dashboard | Si | Si |
-| Horarios: consultar | Si | Si |
-| Horarios: crear/editar/eliminar | Si | No |
-| Reportes | Si | No |
-| Usuarios (todas) | Si | No |
-| Auditoria | Si | No |
-| Catalogos | Si | Si (cualquier usuario autenticado) |
+| Rooms: view | Yes | Yes |
+| Rooms: create/edit/delete and photos | Yes | No (`403 SIN_PERMISOS`) |
+| Rooms: change status/housekeeping | Yes | Yes |
+| Guests: list/create/edit | Yes | Yes |
+| Guests: delete | Yes | No |
+| Reservations (all operations) | Yes | Yes |
+| Charges: list/create | Yes | Yes |
+| Charges: void | Yes | No |
+| Payments: list/create | Yes | Yes |
+| Payments: void | Yes | No |
+| Accounts: view | Yes | Yes |
+| Dashboard | Yes | Yes |
+| Schedules: view | Yes | Yes |
+| Schedules: create/edit/delete | Yes | No |
+| Reports | Yes | No |
+| Users (all) | Yes | No |
+| Audit log | Yes | No |
+| Catalogs | Yes | Yes (any authenticated user) |
 
 ---
 
-## 6. Catalogo de endpoints
+## 6. Endpoint catalog
 
-### 6.1 Salud
+### 6.1 Health
 
-| Metodo | Ruta | Auth | Respuesta / errores |
+| Method | Route | Auth | Response / errors |
 | --- | --- | --- | --- |
 | GET | `/` | No | 200 `{ nombre, version, estado, salud, documentacion }` |
-| GET | `/api/health` | No | 200 `{ "status": "ok" }`; 503 `NO_DISPONIBLE` si la BD falla |
+| GET | `/api/health` | No | 200 `{ "status": "ok" }`; 503 `NO_DISPONIBLE` if the DB fails |
 
-### 6.2 Habitaciones (`/api/habitaciones`)
+### 6.2 Rooms (`/api/habitaciones`)
 
-| Metodo | Ruta | Auth | Notas |
+| Method | Route | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/api/habitaciones` | Bearer (ADMIN/RECEPCION) | Arreglo completo. Filtros: `estado`, `tipo`, `limpieza` |
-| GET | `/api/habitaciones/room-rack` | Bearer (ADMIN/RECEPCION) | Habitaciones agrupadas por `piso` (arreglo de `{ piso, habitaciones[] }`), ordenadas por numero |
-| GET | `/api/habitaciones/{habitacionId}` | Bearer | 404 si no existe |
-| POST | `/api/habitaciones` | ADMIN | 201. 409 si el `numero` ya existe |
-| PUT | `/api/habitaciones/{habitacionId}` | ADMIN | Reemplazo con `HabitacionUpdate` (= Create) |
-| PATCH | `/api/habitaciones/{habitacionId}/estado` | Bearer | Cuerpo `{ estado }`. 409 `HABITACION_CON_HUESPED` al liberar una habitacion con check-in vigente |
-| PATCH | `/api/habitaciones/{habitacionId}/limpieza` | Bearer | Cuerpo `{ limpieza }` (permitido aunque `OCUPADA`) |
-| POST | `/api/habitaciones/{habitacionId}/imagenes` | ADMIN | `multipart/form-data`, campo `archivo` (JPEG/PNG/WEBP, max 5 MB). 201. Primera imagen queda principal |
-| DELETE | `/api/habitaciones/{habitacionId}/imagenes/{imagenId}` | ADMIN | 204. Si era principal, promueve otra |
-| PATCH | `/api/habitaciones/{habitacionId}/imagenes/{imagenId}/principal` | ADMIN | Marca la imagen como principal |
-| DELETE | `/api/habitaciones/{habitacionId}` | ADMIN | 204. 409 `HABITACION_CON_RESERVAS` si alguna vez tuvo reservas |
+| GET | `/api/habitaciones` | Bearer (ADMIN/RECEPCION) | Complete array. Filters: `estado`, `tipo`, `limpieza` |
+| GET | `/api/habitaciones/room-rack` | Bearer (ADMIN/RECEPCION) | Rooms grouped by `piso` (array of `{ piso, habitaciones[] }`), sorted by number |
+| GET | `/api/habitaciones/{habitacionId}` | Bearer | 404 if it does not exist |
+| POST | `/api/habitaciones` | ADMIN | 201. 409 if the `numero` already exists |
+| PUT | `/api/habitaciones/{habitacionId}` | ADMIN | Replacement with `HabitacionUpdate` (= Create) |
+| PATCH | `/api/habitaciones/{habitacionId}/estado` | Bearer | Body `{ estado }`. 409 `HABITACION_CON_HUESPED` when freeing a room with an active check-in |
+| PATCH | `/api/habitaciones/{habitacionId}/limpieza` | Bearer | Body `{ limpieza }` (allowed even if `OCUPADA`) |
+| POST | `/api/habitaciones/{habitacionId}/imagenes` | ADMIN | `multipart/form-data`, field `archivo` (JPEG/PNG/WEBP, max 5 MB). 201. The first image becomes the main one |
+| DELETE | `/api/habitaciones/{habitacionId}/imagenes/{imagenId}` | ADMIN | 204. If it was the main one, another is promoted |
+| PATCH | `/api/habitaciones/{habitacionId}/imagenes/{imagenId}/principal` | ADMIN | Marks the image as the main one |
+| DELETE | `/api/habitaciones/{habitacionId}` | ADMIN | 204. 409 `HABITACION_CON_RESERVAS` if it ever had reservations |
 
 **HabitacionCreate/Update**: `numero` (> 0), `piso` (> 0), `tipo`,
-`capacidad` (>= 1), `precioPorNoche` (> 0, 2 decimales), `estado`
-(default `DISPONIBLE`), `descripcion` (opcional).
+`capacidad` (>= 1), `precioPorNoche` (> 0, 2 decimals), `estado`
+(default `DISPONIBLE`), `descripcion` (optional).
 
-**HabitacionRead**: lo anterior + `id`, `limpieza`, `createdAt`, `updatedAt`,
-`imagenes` (arreglo de `HabitacionImagenRead`) e `imagenPrincipalUrl`
-(`null` si no hay principal). `precioPorNoche` en JSON es numero.
+**HabitacionRead**: the above + `id`, `limpieza`, `createdAt`, `updatedAt`,
+`imagenes` (array of `HabitacionImagenRead`) and `imagenPrincipalUrl`
+(`null` if there is no main image). `precioPorNoche` in JSON is a number.
 
-**HabitacionImagenRead**: `id`, `orden`, `esPrincipal`, `url` (relativa a la API,
+**HabitacionImagenRead**: `id`, `orden`, `esPrincipal`, `url` (relative to the API,
 `/media/{ruta}`).
 
-### 6.3 Huespedes (`/api/huespedes`) - paginado
+### 6.3 Guests (`/api/huespedes`) - paginated
 
-| Metodo | Ruta | Auth | Notas |
+| Method | Route | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/api/huespedes` | Bearer | Paginado. Query: `q`, `tipoDocumento`, `numeroDocumento`, `pagina`, `tamano` |
-| GET | `/api/huespedes/{huespedId}` | Bearer | 404 si no existe |
-| POST | `/api/huespedes` | Bearer | 201. 409 documento duplicado (unico por tipo) |
-| PUT | `/api/huespedes/{huespedId}` | Bearer | 409 documento duplicado |
-| DELETE | `/api/huespedes/{huespedId}` | ADMIN | 204. 409 si tiene reservas |
-| GET | `/api/huespedes/{huespedId}/reservas` | Bearer | Paginado; orden por entrada descendente |
+| GET | `/api/huespedes` | Bearer | Paginated. Query: `q`, `tipoDocumento`, `numeroDocumento`, `pagina`, `tamano` |
+| GET | `/api/huespedes/{huespedId}` | Bearer | 404 if it does not exist |
+| POST | `/api/huespedes` | Bearer | 201. 409 duplicate document (unique per type) |
+| PUT | `/api/huespedes/{huespedId}` | Bearer | 409 duplicate document |
+| DELETE | `/api/huespedes/{huespedId}` | ADMIN | 204. 409 if they have reservations |
+| GET | `/api/huespedes/{huespedId}/reservas` | Bearer | Paginated; sorted by arrival, descending |
 
-**HuespedCreate/Update**: `tipoDocumento`, `numeroDocumento` (4-20 alfanumericos),
-`nombres` (1-120), `apellidos` (1-120), `email` (opcional), `telefono`
-(opcional, `^\+?\d{7,15}$`), `nacionalidad` (opcional, <=80), `fechaNacimiento`
-(opcional, no futura), `direccion` (opcional), `observaciones` (opcional).
+**HuespedCreate/Update**: `tipoDocumento`, `numeroDocumento` (4-20 alphanumeric),
+`nombres` (1-120), `apellidos` (1-120), `email` (optional), `telefono`
+(optional, `^\+?\d{7,15}$`), `nacionalidad` (optional, <=80), `fechaNacimiento`
+(optional, not in the future), `direccion` (optional), `observaciones` (optional).
 
-**HuespedRead**: lo anterior + `id`, `createdAt`, `updatedAt`.
+**HuespedRead**: the above + `id`, `createdAt`, `updatedAt`.
 
-**HuespedResumen** (usado dentro de reservas): `id`, `nombres`, `apellidos`,
+**HuespedResumen** (used inside reservations): `id`, `nombres`, `apellidos`,
 `tipoDocumento`, `numeroDocumento`.
 
 **ReservaDeHuespedRead**: `id`, `codigo`, `habitacionId`, `fechaEntrada`,
 `fechaSalida`, `estado`.
 
-### 6.4 Reservas (`/api/reservas`)
+### 6.4 Reservations (`/api/reservas`)
 
-| Metodo | Ruta | Auth | Notas |
+| Method | Route | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/api/reservas/disponibilidad` | Bearer | Ruta fija declarada antes de `/{id}`. Query: `entrada`, `salida`, `huespedes` (default 1), `tipo`, `excluirReservaId` (al editar una reserva) |
-| GET | `/api/reservas/calendario` | Bearer | Query: `desde`, `hasta` (maximo 62 dias). Arreglo de `ReservaRead` que ocupan alguna noche del rango; sin `CANCELADA` ni `NO_SHOW` |
-| GET | `/api/reservas/movimientos` | Bearer | `{ fecha, llegadas[], salidas[] }` pendientes de hoy en Bogota, con las atrasadas. Cada item es `ReservaRead` + `saldoPendiente` |
-| POST | `/api/reservas` | Bearer | 201, estado inicial `PENDIENTE` |
-| GET | `/api/reservas` | Bearer | Paginado. Query: `estado`, `habitacionId`, `huespedId`, `desde`, `hasta`, `q` (codigo, nombre o documento), `pagina`, `tamano` |
+| GET | `/api/reservas/disponibilidad` | Bearer | Fixed route declared before `/{id}`. Query: `entrada`, `salida`, `huespedes` (default 1), `tipo`, `excluirReservaId` (when editing a reservation) |
+| GET | `/api/reservas/calendario` | Bearer | Query: `desde`, `hasta` (maximum 62 days). Array of `ReservaRead` occupying any night in the range; without `CANCELADA` or `NO_SHOW` |
+| GET | `/api/reservas/movimientos` | Bearer | `{ fecha, llegadas[], salidas[] }` pending today in Bogota, including overdue ones. Each item is `ReservaRead` + `saldoPendiente` |
+| POST | `/api/reservas` | Bearer | 201, initial status `PENDIENTE` |
+| GET | `/api/reservas` | Bearer | Paginated. Query: `estado`, `habitacionId`, `huespedId`, `desde`, `hasta`, `q` (code, name or document), `pagina`, `tamano` |
 | GET | `/api/reservas/{reservaId}` | Bearer | 404 |
-| PUT | `/api/reservas/{reservaId}` | Bearer | Editable solo en `PENDIENTE`/`CONFIRMADA` |
+| PUT | `/api/reservas/{reservaId}` | Bearer | Editable only in `PENDIENTE`/`CONFIRMADA` |
 | POST | `/api/reservas/{reservaId}/confirmar` | Bearer | `PENDIENTE` -> `CONFIRMADA` |
-| POST | `/api/reservas/{reservaId}/cancelar` | Bearer | Cuerpo `{ motivo }` (3-500) |
+| POST | `/api/reservas/{reservaId}/cancelar` | Bearer | Body `{ motivo }` (3-500) |
 | POST | `/api/reservas/{reservaId}/no-show` | Bearer | `CONFIRMADA` -> `NO_SHOW` |
-| POST | `/api/reservas/{reservaId}/check-in` | Bearer | `CONFIRMADA` -> `CHECK_IN`, habitacion `OCUPADA` |
-| POST | `/api/reservas/{reservaId}/check-out` | Bearer | `CHECK_IN` -> `CHECK_OUT`; la habitacion queda `SUCIA` y pasa a `DISPONIBLE` si estaba `OCUPADA`. No exige saldo cero. Respuesta `CheckOutRead` |
-| POST | `/api/reservas/{reservaId}/extender` | Bearer | Solo en `CHECK_IN`. Cuerpo `{ nuevaFechaSalida }` |
+| POST | `/api/reservas/{reservaId}/check-in` | Bearer | `CONFIRMADA` -> `CHECK_IN`, room `OCUPADA` |
+| POST | `/api/reservas/{reservaId}/check-out` | Bearer | `CHECK_IN` -> `CHECK_OUT`; the room becomes `SUCIA` and changes to `DISPONIBLE` if it was `OCUPADA`. Does not require a zero balance. Response `CheckOutRead` |
+| POST | `/api/reservas/{reservaId}/extender` | Bearer | Only in `CHECK_IN`. Body `{ nuevaFechaSalida }` |
 
 **ReservaCreate**: `huespedId` (>=1), `habitacionId` (>=1), `fechaEntrada`,
-`fechaSalida`, `numeroHuespedes` (>=1), `observaciones` (opcional, <=1000).
+`fechaSalida`, `numeroHuespedes` (>=1), `observaciones` (optional, <=1000).
 
-**ReservaUpdate**: todos los campos anteriores opcionales (comportamiento de
-actualizacion parcial aunque el metodo sea PUT).
+**ReservaUpdate**: all the fields above, optional (partial update behavior even
+though the method is PUT).
 
 **ReservaRead**: `id`, `codigo`, `huesped` (`HuespedResumen`), `habitacion`
 (`HabitacionResumen`), `fechaEntrada`, `fechaSalida`, `numeroHuespedes`, `estado`,
 `precioNocheAplicado`, `totalEstimado`, `observaciones`, `motivoCancelacion`,
 `checkInReal`, `checkOutReal`, `creadaPor`, `createdAt`, `updatedAt`.
 
-**HabitacionResumen** (disponibilidad y reserva): `id`, `numero`, `tipo`,
+**HabitacionResumen** (availability and reservation): `id`, `numero`, `tipo`,
 `capacidad`, `precioPorNoche`.
 
 **CheckOutRead** = `ReservaRead` + `totalCuenta`, `totalPagado`, `saldoPendiente`.
 
-Reglas relevantes:
-- Una salida el mismo dia que otra entrada **no** se considera solapamiento.
-- `CHECK_OUT`, `CANCELADA` y `NO_SHOW` no bloquean disponibilidad.
-- El check-in exige una habitacion `DISPONIBLE` y `LIMPIA`.
-- La entrada no puede ser anterior a "hoy" en Bogota.
-- La fecha de salida debe ser posterior a la de entrada.
-- El precio por noche se **congela** al crear; cambiar fechas/habitacion recalcula.
-- Extender no revalida estado de la habitacion ni que la salida actual siga en el futuro.
+Relevant rules:
+- A departure on the same day as another arrival is **not** considered an overlap.
+- `CHECK_OUT`, `CANCELADA` and `NO_SHOW` do not block availability.
+- Check-in requires a `DISPONIBLE` and `LIMPIA` room.
+- Arrival cannot be before "today" in Bogota.
+- The departure date must be after the arrival date.
+- The price per night is **frozen** on creation; changing dates/room recalculates it.
+- Extending does not recheck the room's status or that the current departure is still in the future.
 
-Errores: `403 SIN_PERMISOS`, `422 VALIDACION` y los codigos especificos de reservas
-de la seccion 2.
+Errors: `403 SIN_PERMISOS`, `422 VALIDACION` and the reservation-specific codes in
+section 2.
 
-### 6.5 Consumos (`/api/reservas/{reservaId}/consumos`) - paginado
+### 6.5 Charges (`/api/reservas/{reservaId}/consumos`) - paginated
 
-| Metodo | Ruta | Auth | Notas |
+| Method | Route | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/api/reservas/{reservaId}/consumos` | Bearer | Paginado. Query `soloVigentes` (bool, default false) |
-| POST | `/api/reservas/{reservaId}/consumos` | Bearer | 201. Solo si la reserva esta en `CHECK_IN` |
-| POST | `/api/reservas/{reservaId}/consumos/{consumoId}/anular` | ADMIN | Cuerpo `{ motivoAnulacion }` |
+| GET | `/api/reservas/{reservaId}/consumos` | Bearer | Paginated. Query `soloVigentes` (bool, default false) |
+| POST | `/api/reservas/{reservaId}/consumos` | Bearer | 201. Only if the reservation is in `CHECK_IN` |
+| POST | `/api/reservas/{reservaId}/consumos/{consumoId}/anular` | ADMIN | Body `{ motivoAnulacion }` |
 
 **ConsumoCreate**: `descripcion` (1-200), `cantidad` (> 0), `precioUnitario` (> 0, 2 dec).
 **ConsumoAnular**: `motivoAnulacion` (1-500).
 **ConsumoRead**: `id`, `reservaId`, `descripcion`, `cantidad`, `precioUnitario`,
-`total` (calculado = `precioUnitario * cantidad`), `anulado`, `registradoPor`,
+`total` (calculated = `precioUnitario * cantidad`), `anulado`, `registradoPor`,
 `anuladoPor`, `anuladoEn`, `motivoAnulacion`, `createdAt`, `updatedAt`.
 
-### 6.6 Pagos (`/api/reservas/{reservaId}/pagos`) - paginado
+### 6.6 Payments (`/api/reservas/{reservaId}/pagos`) - paginated
 
-| Metodo | Ruta | Auth | Notas |
+| Method | Route | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/api/reservas/{reservaId}/pagos` | Bearer | Paginado. Query `soloVigentes` (bool, default false) |
-| POST | `/api/reservas/{reservaId}/pagos` | Bearer | 201. Permitido salvo `CANCELADA` y `NO_SHOW` |
-| POST | `/api/reservas/{reservaId}/pagos/{pagoId}/anular` | ADMIN | Cuerpo `{ motivoAnulacion }` |
+| GET | `/api/reservas/{reservaId}/pagos` | Bearer | Paginated. Query `soloVigentes` (bool, default false) |
+| POST | `/api/reservas/{reservaId}/pagos` | Bearer | 201. Allowed except in `CANCELADA` and `NO_SHOW` |
+| POST | `/api/reservas/{reservaId}/pagos/{pagoId}/anular` | ADMIN | Body `{ motivoAnulacion }` |
 
 **PagoCreate**: `monto` (> 0, 2 dec), `metodo` (`MetodoPago`), `tipo` (`TipoPago`),
-`referencia` (opcional, <=100), `fechaPago` (datetime opcional).
+`referencia` (optional, <=100), `fechaPago` (optional datetime).
 **PagoAnular**: `motivoAnulacion` (1-500).
 **PagoRead**: `id`, `reservaId`, `monto`, `metodo`, `tipo`, `referencia`, `anulado`,
 `motivoAnulacion`, `fechaPago`, `registradoPor`, `anuladoPor`, `anuladoEn`,
 `createdAt`, `updatedAt`.
 
-### 6.7 Cuentas
+### 6.7 Accounts
 
-| Metodo | Ruta | Auth | Respuesta |
+| Method | Route | Auth | Response |
 | --- | --- | --- | --- |
-| GET | `/api/cuentas/{reservaId}` | Bearer (ADMIN/RECEPCION) | 200 `CuentaRead`; 404 si no existe la reserva |
+| GET | `/api/cuentas/{reservaId}` | Bearer (ADMIN/RECEPCION) | 200 `CuentaRead`; 404 if the reservation does not exist |
 
-**CuentaRead**: `totalAlojamiento` (noches x precio aplicado),
-`totalConsumosVigentes` (consumos no anulados), `totalPagosVigentes` (pagos no
-anulados; los `REEMBOLSO` se restan), `saldoPendiente`
+**CuentaRead**: `totalAlojamiento` (nights x applied price),
+`totalConsumosVigentes` (charges not voided), `totalPagosVigentes` (payments not
+voided; `REEMBOLSO` payments are subtracted), `saldoPendiente`
 (`alojamiento + consumos - pagos`), `detalleConsumos[]`, `detallePagos[]`.
 
 ### 6.8 Dashboard
 
-| Metodo | Ruta | Auth | Respuesta |
+| Method | Route | Auth | Response |
 | --- | --- | --- | --- |
 | GET | `/api/dashboard` | Bearer (ADMIN/RECEPCION) | 200 `DashboardRead` |
 
 **DashboardRead**: `reservasActivas` (PENDIENTE+CONFIRMADA+CHECK_IN),
 `reservasPendientesCheckIn` (PENDIENTE+CONFIRMADA), `huespedesAlojados`
-(suma de huespedes en CHECK_IN), `checkOutsDelDia` (por `checkOutReal` del dia
-en Bogota), `habitacionesDisponibles`, `habitacionesOcupadas`,
+(sum of guests in CHECK_IN), `checkOutsDelDia` (by the day's `checkOutReal` in
+Bogota), `habitacionesDisponibles`, `habitacionesOcupadas`,
 `habitacionesEnMantenimiento`, `cuentasConSaldoPendiente`, `tasaOcupacion`
-(porcentaje de ocupadas sobre operativas), `ingresosDelDia` (pagos vigentes
-de hoy, restando reembolsos), `revpar` (ingresos del dia por habitacion
-operativa) y `balanceCaja` (saldo neto de caja acumulado). Los importes van
-como numero.
+(percentage of occupied over operational rooms), `ingresosDelDia` (today's valid
+payments, minus refunds), `revpar` (the day's revenue per operational room) and
+`balanceCaja` (accumulated net cash balance). Amounts are sent as numbers.
 
-### 6.9 Usuarios (`/api/usuarios`) - solo ADMIN
+### 6.9 Users (`/api/usuarios`) - ADMIN only
 
-| Metodo | Ruta | Notas |
+| Method | Route | Notes |
 | --- | --- | --- |
-| GET | `/api/usuarios` | Paginado. Query: `rol`, `activo`, `q`, `soloActivos`, `pagina`, `tamano` |
+| GET | `/api/usuarios` | Paginated. Query: `rol`, `activo`, `q`, `soloActivos`, `pagina`, `tamano` |
 | GET | `/api/usuarios/{usuarioId}` | 404 |
-| POST | `/api/usuarios` | 201; 409 username/email existente |
-| PUT | `/api/usuarios/{usuarioId}` | 409 reglas (ultimo admin, duplicados) |
-| POST | `/api/usuarios/{usuarioId}/desactivar` | 409 reglas |
+| POST | `/api/usuarios` | 201; 409 existing username/email |
+| PUT | `/api/usuarios/{usuarioId}` | 409 rules (last admin, duplicates) |
+| POST | `/api/usuarios/{usuarioId}/desactivar` | 409 rules |
 | POST | `/api/usuarios/{usuarioId}/reactivar` | - |
-| DELETE | `/api/usuarios/{usuarioId}` | 204; 409 si es la propia cuenta o `USUARIO_CON_ACTIVIDAD` si ya registro reservas, pagos o consumos |
-| POST | `/api/usuarios/{usuarioId}/restablecer-password` | 204. Cuerpo `{ passwordNuevo }`. Cierra las sesiones del usuario; 409 si es la propia cuenta |
+| DELETE | `/api/usuarios/{usuarioId}` | 204; 409 if it is your own account or `USUARIO_CON_ACTIVIDAD` if they already recorded reservations, payments or charges |
+| POST | `/api/usuarios/{usuarioId}/restablecer-password` | 204. Body `{ passwordNuevo }`. Closes the user's sessions; 409 if it is your own account |
 
 **UsuarioRead**: `id`, `username`, `email`, `nombre`, `role`, `activo`,
 `createdAt`, `updatedAt`.
 
 **UsuarioCrear**: `username` (3-64, `^[A-Za-z0-9._-]+$`), `email`, `nombre`
-(1-120), `password` (regla de fortaleza), `role` (default `RECEPCION`).
+(1-120), `password` (strength rule), `role` (default `RECEPCION`).
 
-**UsuarioActualizar**: todos opcionales (`username`, `email`, `nombre`, `role`, `activo`).
+**UsuarioActualizar**: all optional (`username`, `email`, `nombre`, `role`, `activo`).
 
-Reglas: no se puede desactivar ni degradar al ultimo ADMIN activo; no se puede
-modificar la propia cuenta en esa pantalla; un usuario desactivado no puede
-iniciar sesion.
+Rules: the last active ADMIN cannot be deactivated or demoted; you cannot modify
+your own account from that screen; a deactivated user cannot sign in.
 
-### 6.10 Auditoria (`/api/auditoria`) - solo ADMIN, paginado
+### 6.10 Audit log (`/api/auditoria`) - ADMIN only, paginated
 
-| Metodo | Ruta | Notas |
+| Method | Route | Notes |
 | --- | --- | --- |
 | GET | `/api/auditoria` | Query: `entidad`, `entidadId`, `accion`, `usuarioId`, `desde`, `hasta`, `pagina`, `tamano` |
 
-Orden descendente por `createdAt`/`id`. `desde` > `hasta` devuelve
-422 `VALIDACION`. Los campos sensibles del detalle se guardan como `[REDACTADO]`.
+Descending order by `createdAt`/`id`. `desde` > `hasta` returns
+422 `VALIDACION`. Sensitive fields in the detail are stored as `[REDACTADO]`.
 
 **AuditoriaRead**: `id`, `usuarioId` (nullable), `accion`, `entidad`,
-`entidadId` (nullable), `ip` (nullable), `detalle` (objeto JSON o null), `createdAt`.
+`entidadId` (nullable), `ip` (nullable), `detalle` (JSON object or null), `createdAt`.
 
-### 6.11 Catalogos (`/api/catalogos`) - cualquier usuario autenticado
+### 6.11 Catalogs (`/api/catalogos`) - any authenticated user
 
-| Metodo | Ruta | Respuesta |
+| Method | Route | Response |
 | --- | --- | --- |
-| GET | `/api/catalogos` | Arreglo de `CatalogoRead` |
-| GET | `/api/catalogos/{nombre}` | `CatalogoRead`; 404 si no existe |
+| GET | `/api/catalogos` | Array of `CatalogoRead` |
+| GET | `/api/catalogos/{nombre}` | `CatalogoRead`; 404 if it does not exist |
 
-**CatalogoRead**: `nombre`, `etiqueta`, `valores[]` (lista de strings).
+**CatalogoRead**: `nombre`, `etiqueta`, `valores[]` (list of strings).
 
-Nombres reales de catalogo (usar estos para poblar desplegables):
+Actual catalog names (use these to populate dropdowns):
 
 | nombre | etiqueta |
 | --- | --- |
-| `roles` | Roles de usuario |
-| `tipos_habitacion` | Tipos de habitacion |
-| `estados_habitacion` | Estados de habitacion |
-| `estados_limpieza` | Estados de limpieza |
-| `estados_reserva` | Estados de reserva |
-| `metodos_pago` | Metodos de pago |
-| `tipos_pago` | Tipos de pago |
-| `tipos_turno` | Tipos de turno |
-| `tipos_documento` | Tipos de documento |
+| `roles` | Roles de usuario (user roles) |
+| `tipos_habitacion` | Tipos de habitacion (room types) |
+| `estados_habitacion` | Estados de habitacion (room statuses) |
+| `estados_limpieza` | Estados de limpieza (housekeeping statuses) |
+| `estados_reserva` | Estados de reserva (reservation statuses) |
+| `metodos_pago` | Metodos de pago (payment methods) |
+| `tipos_pago` | Tipos de pago (payment types) |
+| `tipos_turno` | Tipos de turno (shift types) |
+| `tipos_documento` | Tipos de documento (document types) |
 
-> No existe un catalogo de tipos de consumo: los consumos usan una descripcion libre.
+> There is no catalog of charge types: charges use a free-text description.
 
-### 6.12 Horarios del personal (`/api/horarios`) - paginado
+### 6.12 Staff schedules (`/api/horarios`) - paginated
 
-| Metodo | Ruta | Auth | Notas |
+| Method | Route | Auth | Notes |
 | --- | --- | --- | --- |
-| GET | `/api/horarios` | Bearer (ADMIN/RECEPCION) | Query: `usuarioId`, `fecha`, `desde`, `hasta`, `pagina`, `tamano`. Orden descendente por fecha y hora |
-| GET | `/api/horarios/{horarioId}` | Bearer (ADMIN/RECEPCION) | 404 si no existe |
-| POST | `/api/horarios` | ADMIN | 201. 404 si el empleado no existe; 409 `CONFLICTO` si el turno se cruza con otro suyo |
-| PUT | `/api/horarios/{horarioId}` | ADMIN | Reemplazo completo, con las mismas validaciones |
+| GET | `/api/horarios` | Bearer (ADMIN/RECEPCION) | Query: `usuarioId`, `fecha`, `desde`, `hasta`, `pagina`, `tamano`. Descending order by date and time |
+| GET | `/api/horarios/{horarioId}` | Bearer (ADMIN/RECEPCION) | 404 if it does not exist |
+| POST | `/api/horarios` | ADMIN | 201. 404 if the employee does not exist; 409 `CONFLICTO` if the shift overlaps another of theirs |
+| PUT | `/api/horarios/{horarioId}` | ADMIN | Full replacement, with the same validations |
 | DELETE | `/api/horarios/{horarioId}` | ADMIN | 204 |
 
 **HorarioCreate/Update**: `usuarioId` (> 0), `fecha`, `horaInicio`, `horaFin`
-(`HH:MM` o `HH:MM:SS`, posterior a `horaInicio`), `tipoTurno` (`TipoTurno`),
-`notas` (opcional).
+(`HH:MM` or `HH:MM:SS`, after `horaInicio`), `tipoTurno` (`TipoTurno`),
+`notas` (optional).
 
-**HorarioRead**: lo anterior + `id`, `createdAt`, `updatedAt`.
+**HorarioRead**: the above + `id`, `createdAt`, `updatedAt`.
 
-> Un turno no puede cruzar la medianoche, porque `horaFin` debe ser posterior a
-> `horaInicio`. Un turno de noche se registra en dos partes, una por fecha.
+> A shift cannot cross midnight, because `horaFin` must be after `horaInicio`.
+> A night shift is recorded in two parts, one per date.
 
-### 6.13 Reportes (`/api/reportes`) - solo ADMIN
+### 6.13 Reports (`/api/reportes`) - ADMIN only
 
-Los tres exigen `desde` y `hasta`, fechas inclusivas en `America/Bogota`.
-`desde` > `hasta` devuelve 422 `VALIDACION`.
+All three require `desde` and `hasta`, inclusive dates in `America/Bogota`.
+`desde` > `hasta` returns 422 `VALIDACION`.
 
-| Metodo | Ruta | Respuesta |
+| Method | Route | Response |
 | --- | --- | --- |
 | GET | `/api/reportes/ingresos` | `ReporteIngresosRead` |
 | GET | `/api/reportes/ocupacion` | `ReporteOcupacionRead` |
 | GET | `/api/reportes/consumos` | `ReporteConsumosRead` |
 
-**ReporteIngresosRead**: `desde`, `hasta`, `totalNeto` (pagos vigentes menos
-reembolsos), `totalReembolsos`, `porMetodo[]` (`{ metodo, total }`) y `porDia[]`
-(`{ fecha, total }`, solo dias con movimientos).
+**ReporteIngresosRead**: `desde`, `hasta`, `totalNeto` (valid payments minus
+refunds), `totalReembolsos`, `porMetodo[]` (`{ metodo, total }`) and `porDia[]`
+(`{ fecha, total }`, only days with activity).
 
-**ReporteOcupacionRead**: `desde`, `hasta`, `checkIns`, `checkOuts` (realizados en
-el rango), `nochesEstancia` y `porTipo[]` (`{ tipo, reservas, noches }`). Las
-noches incluyen reservas `PENDIENTE`, `CONFIRMADA`, `CHECK_IN` y `CHECK_OUT`.
+**ReporteOcupacionRead**: `desde`, `hasta`, `checkIns`, `checkOuts` (completed in
+the range), `nochesEstancia` and `porTipo[]` (`{ tipo, reservas, noches }`). Nights
+include `PENDIENTE`, `CONFIRMADA`, `CHECK_IN` and `CHECK_OUT` reservations.
 
-**ReporteConsumosRead**: `desde`, `hasta`, `total` y `porDescripcion[]`
-(`{ descripcion, cantidad, total }`), sin los consumos anulados.
+**ReporteConsumosRead**: `desde`, `hasta`, `total` and `porDescripcion[]`
+(`{ descripcion, cantidad, total }`), without voided charges.
 
 ---
 
-## 7. Enums (estados y valores confirmados)
+## 7. Enums (confirmed statuses and values)
 
 - **RolUsuario**: `ADMIN`, `RECEPCION`
 - **TipoDocumento**: `CC`, `CE`, `PASAPORTE`, `TI`, `OTRO`
@@ -496,40 +499,40 @@ noches incluyen reservas `PENDIENTE`, `CONFIRMADA`, `CHECK_IN` y `CHECK_OUT`.
 
 ---
 
-## 8. CORS para los clientes web
+## 8. CORS for the web clients
 
-Configurado en `app/main.py` con `CORSMiddleware`:
+Configured in `app/main.py` with `CORSMiddleware`:
 
-- `allow_origins = settings.cors_origins` (variable `CORS_ORIGINS`, lista JSON).
-  Valor por defecto y en `.env.example`: `["http://localhost:5173"]`.
-- `allow_origin_regex = settings.resolved_cors_origin_regex`: variable opcional
-  `CORS_ORIGIN_REGEX`. En **desarrollo**, si no se define, se usa
-  `^https?://(localhost|127\.0\.0\.1)(:\d+)?$`, que admite cualquier puerto de
-  los clientes locales. En **produccion** es `None` salvo que se configure de forma
-  explicita, de modo que `CORS_ORIGINS` sigue siendo la fuente de verdad.
-- `allow_credentials`: `True`, salvo que `CORS_ORIGINS` contenga `"*"`.
+- `allow_origins = settings.cors_origins` (`CORS_ORIGINS` variable, JSON list).
+  Default value, also in `.env.example`: `["http://localhost:5173"]`.
+- `allow_origin_regex = settings.resolved_cors_origin_regex`: optional variable
+  `CORS_ORIGIN_REGEX`. In **development**, if not defined,
+  `^https?://(localhost|127\.0\.0\.1)(:\d+)?$` is used, which allows any port for
+  local clients. In **production** it is `None` unless configured explicitly, so
+  `CORS_ORIGINS` remains the source of truth.
+- `allow_credentials`: `True`, unless `CORS_ORIGINS` contains `"*"`.
 - `allow_methods`: `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`.
 - `allow_headers`: `Accept`, `Authorization`, `Content-Type`.
 - `expose_headers`: `Retry-After`, `WWW-Authenticate`.
 
-Implicaciones para el frontend:
+Implications for the frontend:
 
-- En desarrollo, un cliente web puede correr en cualquier puerto sin tocar la
-  configuracion (localhost y 127.0.0.1 aceptados).
-- En produccion hay que declarar el origen real (esquema + host + puerto) en
-  `CORS_ORIGINS`. Evita `"*"`: acepta cualquier origen.
-- La autenticacion es por header `Authorization` (no cookies), por lo que en
-  teoria no se necesitan credenciales CORS; aun asi el backend las permite.
+- In development, a web client can run on any port without changing the
+  configuration (localhost and 127.0.0.1 accepted).
+- In production the real origin (scheme + host + port) must be declared in
+  `CORS_ORIGINS`. Avoid `"*"`: it accepts any origin.
+- Authentication uses the `Authorization` header (not cookies), so in theory CORS
+  credentials are not needed; the backend allows them anyway.
 
 ---
 
-## 9. Puntos a tener en cuenta
+## 9. Points to keep in mind
 
-1. **Zona horaria de `datetime`**: con SQLite llegan sin offset. Tratarlos como UTC.
-   Falta confirmar el formato exacto en produccion (PostgreSQL).
-2. **`REFRESH_TOKEN_EXPIRE_DAYS`**: el codigo usa 30 por defecto y `.env.example`
-   trae 7. Manda el valor configurado en cada entorno.
-3. **CORS en produccion**: cada cliente publicado debe figurar en `CORS_ORIGINS`.
-4. **Contrasena olvidada**: no hay recuperacion por correo ni registro publico. Un
-   `ADMIN` la restablece con `POST /api/usuarios/{usuarioId}/restablecer-password`.
-5. **Horarios**: la API esta completa, pero ningun cliente tiene pantalla todavia.
+1. **`datetime` time zone**: with SQLite they arrive without an offset. Treat them as
+   UTC. The exact format in production (PostgreSQL) has yet to be confirmed.
+2. **`REFRESH_TOKEN_EXPIRE_DAYS`**: the code uses 30 by default and `.env.example`
+   sets 7. The value configured in each environment prevails.
+3. **CORS in production**: every published client must be listed in `CORS_ORIGINS`.
+4. **Forgotten password**: there is no recovery by email or public sign-up. An
+   `ADMIN` resets it with `POST /api/usuarios/{usuarioId}/restablecer-password`.
+5. **Schedules**: the API is complete, but no client has a screen yet.

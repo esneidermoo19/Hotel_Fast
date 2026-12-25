@@ -102,6 +102,7 @@ Añadir pruebas para servicios HTTP, modelos, validaciones y widgets cuando corr
 * No volver a explicar ni implementar módulos ya terminados.
 * Actualizar `docs/FRONTEND_PLAN.md` al completar una fase.
 * Actualizar `docs/API_CONTRACT.md` cuando se confirmen contratos relevantes.
+* Reflejar cada cambio también en la versión en español (`.es.md`) del mismo documento.
 * Registrar decisiones importantes, problemas pendientes y pruebas ejecutadas.
 
 ## 10. Entrega obligatoria por tarea

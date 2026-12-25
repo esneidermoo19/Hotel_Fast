@@ -1,7 +1,9 @@
 # Despliegue de Hotel Fast
 
+[English](DEPLOYMENT.md) | **Español**
+
 Cómo configurar y publicar la API y los clientes. Para trabajar en local, sigue
-el [README](../README.md#-puesta-en-marcha-local).
+el [README](../README.es.md#-puesta-en-marcha-local).
 
 ## Piezas
 

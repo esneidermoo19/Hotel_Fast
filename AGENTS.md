@@ -14,6 +14,7 @@
 - Cada ruta con summary, description y responses en español, y tags. Nombres de función únicos (generan el operationId).
 - Migraciones: SOLO Persona A, con `alembic revision --autogenerate`, revisión manual y verificación offline con --sql. `alembic heads` debe dar uno.
 - Tests (SQLite en memoria) con las fábricas de tests/factories.py. `python -m pytest -q` y `ruff check .` deben pasar. Un test por regla de negocio y por código de error.
+- Documentación: cada README y documento de `docs/` existe en inglés (`X.md`) y español (`X.es.md`). Si cambias uno, actualiza el otro en el mismo PR.
 - Nunca Docker local ni PostgreSQL local. Nunca leer, imprimir ni modificar `.env`. Sin claves en el repo.
 - Un tema por sesión: muestra un plan de 3 a 5 líneas y espera mi ok. No hagas commit ni push. Toca solo los archivos de la tarea.
 - Forma de trabajo: Al iniciar, ejecuta git fetch y compara con origin/main; si la rama está desactualizada, detente y avísame.
